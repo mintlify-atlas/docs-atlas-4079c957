@@ -1,0 +1,313 @@
+---
+title: "$http Service — HTTP Client API Reference"
+description: "Full API reference for the $http service: request config, shorthand methods, response shape, interceptors, defaults, and XSRF protection."
+keywords: ["$http", "HttpService", "http client", "interceptors", "AngularTS"]
+---
+
+The `$http` service is AngularTS's built-in HTTP client. It wraps the browser's `XMLHttpRequest` API with a promise-based interface, integrates with `$sce` for URL sanitization, handles XSRF protection automatically, and supports a configurable interceptor chain.
+
+Every `$http` call returns an `HttpPromise<T>` — a standard `Promise<HttpResponse<T>>` — that resolves on 2xx responses and rejects on any other status.
+
+## Generic request
+
+```typescript
+$http<T>(config: RequestConfig): HttpPromise<T>
+```
+
+<ParamField path="config" type="RequestConfig" required>
+  Full request configuration object.
+  <Expandable title="RequestConfig properties">
+    <ParamField path="config.url" type="string" required>
+      Request URL. May be a `$sce`-trusted object.
+    </ParamField>
+    <ParamField path="config.method" type="string" required>
+      HTTP method: `"GET"`, `"POST"`, `"PUT"`, `"DELETE"`, `"PATCH"`, `"HEAD"`, or `"OPTIONS"`.
+    </ParamField>
+    <ParamField path="config.params" type="Record<string, any>">
+      Object of query parameters to serialize and append to the URL. Arrays produce repeated keys: `{ids: [1,2]}` → `ids=1&ids=2`.
+    </ParamField>
+    <ParamField path="config.data" type="any">
+      Request body. Objects are automatically serialized to JSON by the default `transformRequest` pipeline.
+    </ParamField>
+    <ParamField path="config.headers" type="Record<string, string | Function>">
+      Per-request headers. Merged with the provider-level defaults, with request-level headers taking priority. A header value may be a function receiving the config and returning a string.
+    </ParamField>
+    <ParamField path="config.timeout" type="number | Promise<any>">
+      Timeout in milliseconds, or a promise whose resolution aborts the request.
+    </ParamField>
+    <ParamField path="config.withCredentials" type="boolean" default="false">
+      Whether to include cookies and HTTP Auth headers in cross-origin requests.
+    </ParamField>
+    <ParamField path="config.responseType" type="string">
+      XHR `responseType`: `"arraybuffer"`, `"blob"`, `"document"`, `"json"`, or `"text"`.
+    </ParamField>
+    <ParamField path="config.transformRequest" type="Function | Function[]">
+      Override the provider-level request transform pipeline for this request.
+    </ParamField>
+    <ParamField path="config.transformResponse" type="Function | Function[]">
+      Override the provider-level response transform pipeline for this request.
+    </ParamField>
+    <ParamField path="config.cache" type="boolean | Map">
+      Pass `true` to use the default internal cache, or provide a `Map`-compatible cache object.
+    </ParamField>
+    <ParamField path="config.paramSerializer" type="string | Function">
+      Override the query-param serializer for this request. A string is resolved as an injectable service name.
+    </ParamField>
+    <ParamField path="config.eventHandlers" type="Record<string, EventListenerOrEventListenerObject>">
+      Event listeners attached directly to the underlying `XMLHttpRequest` instance.
+    </ParamField>
+    <ParamField path="config.uploadEventHandlers" type="Record<string, EventListenerOrEventListenerObject>">
+      Event listeners attached to `XMLHttpRequest.upload` (for tracking upload progress).
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<Tabs>
+  <Tab title="JavaScript">
+    ```javascript
+    $http({
+      method: 'POST',
+      url: '/api/users',
+      data: { name: 'Alice' },
+      headers: { 'X-Custom': 'value' },
+    }).then(response => {
+      console.log(response.data);
+    });
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    interface User { id: number; name: string; }
+
+    $http<User>({
+      method: 'POST',
+      url: '/api/users',
+      data: { name: 'Alice' },
+    }).then(response => {
+      const user: User = response.data;
+    });
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## Shorthand methods
+
+### `$http.get(url, config?)`
+
+```typescript
+$http.get<T>(url: string, config?: RequestShortcutConfig): HttpPromise<T>
+```
+
+<ParamField path="url" type="string" required>
+  Request URL.
+</ParamField>
+
+<ParamField path="config" type="RequestShortcutConfig">
+  Optional config without `method` or `url` (those are set automatically).
+</ParamField>
+
+### `$http.post(url, data, config?)`
+
+```typescript
+$http.post<T>(url: string, data: any, config?: RequestShortcutConfig): HttpPromise<T>
+```
+
+<ParamField path="url" type="string" required>Request URL.</ParamField>
+<ParamField path="data" type="any" required>Request body.</ParamField>
+<ParamField path="config" type="RequestShortcutConfig">Optional request overrides.</ParamField>
+
+### `$http.put(url, data, config?)`
+
+```typescript
+$http.put<T>(url: string, data: any, config?: RequestShortcutConfig): HttpPromise<T>
+```
+
+### `$http.patch(url, data, config?)`
+
+```typescript
+$http.patch<T>(url: string, data: any, config?: RequestShortcutConfig): HttpPromise<T>
+```
+
+### `$http.delete(url, config?)`
+
+```typescript
+$http.delete<T>(url: string, config?: RequestShortcutConfig): HttpPromise<T>
+```
+
+### `$http.head(url, config?)`
+
+```typescript
+$http.head<T>(url: string, config?: RequestShortcutConfig): HttpPromise<T>
+```
+
+---
+
+## Response object
+
+Every resolved `HttpPromise<T>` carries an `HttpResponse<T>`.
+
+<ResponseField name="data" type="T">
+  The response body, after all `transformResponse` functions have been applied. JSON is parsed automatically when the `Content-Type` is `application/json` or the body looks like JSON.
+</ResponseField>
+
+<ResponseField name="status" type="number">
+  HTTP status code. `0` or `-1` indicates a network error or aborted request.
+</ResponseField>
+
+<ResponseField name="statusText" type="string">
+  HTTP status text (e.g., `"OK"`, `"Not Found"`).
+</ResponseField>
+
+<ResponseField name="headers" type="HttpHeadersGetter">
+  A dual-mode accessor function. Called with no arguments it returns all headers as a `Record<string, string>`; called with a header name it returns that header's value (or an empty string if absent).
+
+  ```typescript
+  const ct = response.headers('Content-Type');
+  const all = response.headers();
+  ```
+</ResponseField>
+
+<ResponseField name="config" type="RequestConfig">
+  The full request config that produced this response.
+</ResponseField>
+
+<ResponseField name="xhrStatus" type='"complete" | "error" | "timeout" | "abort"'>
+  Transport-level outcome. `"complete"` means the XHR finished normally; other values indicate the failure mode.
+</ResponseField>
+
+---
+
+## `$http.defaults`
+
+The runtime-accessible equivalent of `$httpProvider.defaults`. Mutating this object after bootstrap affects all subsequent requests.
+
+```typescript
+// Change the default Accept header
+$http.defaults.headers.common['Accept'] = 'application/json';
+
+// Add a global request transform
+$http.defaults.transformRequest = [
+  (data) => JSON.stringify(data),
+];
+
+// Enable credentials globally
+$http.defaults.withCredentials = true;
+```
+
+<ResponseField name="$http.defaults" type="HttpProviderDefaults">
+  <Expandable title="HttpProviderDefaults properties">
+    <ResponseField name="headers.common" type="Record<string, string>">
+      Headers sent with every request. Default: `{ Accept: 'application/json, text/plain, */*' }`.
+    </ResponseField>
+    <ResponseField name="headers.post" type="Record<string, string>">
+      Extra headers for POST requests. Default: `{ 'Content-Type': 'application/json;charset=utf-8' }`.
+    </ResponseField>
+    <ResponseField name="headers.put" type="Record<string, string>">
+      Extra headers for PUT requests. Default: same as `post`.
+    </ResponseField>
+    <ResponseField name="headers.patch" type="Record<string, string>">
+      Extra headers for PATCH requests. Default: same as `post`.
+    </ResponseField>
+    <ResponseField name="transformRequest" type="Function[]">
+      Pipeline of request transforms. Default: serializes plain objects to JSON.
+    </ResponseField>
+    <ResponseField name="transformResponse" type="Function[]">
+      Pipeline of response transforms. Default: strips the XSSI prefix and parses JSON.
+    </ResponseField>
+    <ResponseField name="xsrfCookieName" type="string" default='"XSRF-TOKEN"'>
+      Cookie name to read the XSRF token from.
+    </ResponseField>
+    <ResponseField name="xsrfHeaderName" type="string" default='"X-XSRF-TOKEN"'>
+      Request header name to send the XSRF token in.
+    </ResponseField>
+    <ResponseField name="paramSerializer" type="string | Function" default='"$httpParamSerializer"'>
+      Query-param serializer. The default serializer sorts keys alphabetically and repeats array values.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## `$http.pendingRequests`
+
+```typescript
+$http.pendingRequests: RequestConfig[]
+```
+
+A live array of all in-flight request configs. Useful for displaying a global loading indicator.
+
+```typescript
+$scope.$watch(() => $http.pendingRequests.length, (count) => {
+  $scope.loading = count > 0;
+});
+```
+
+---
+
+## Interceptors
+
+Interceptors let you transform requests and responses globally. Configure them during the config phase via `$httpProvider.interceptors`.
+
+```typescript
+angular.module('myApp', [])
+  .config(['$httpProvider', ($httpProvider) => {
+    $httpProvider.interceptors.push(['$q', ($q) => ({
+      request(config) {
+        config.headers['X-Auth'] = getToken();
+        return config;
+      },
+      response(response) {
+        return response;
+      },
+      responseError(rejection) {
+        if (rejection.status === 401) {
+          redirectToLogin();
+        }
+        return $q.reject(rejection);
+      },
+    })]);
+  }]);
+```
+
+An interceptor factory returns an object with any combination of four hooks:
+
+<ResponseField name="request" type="(config: RequestConfig) => RequestConfig | Promise<RequestConfig>">
+  Called before each request is sent. Return the (modified) config or a promise resolving to one.
+</ResponseField>
+
+<ResponseField name="requestError" type="(rejection: any) => RequestConfig | Promise<RequestConfig>">
+  Called when a previous `request` interceptor rejects. Can recover by returning a valid config.
+</ResponseField>
+
+<ResponseField name="response" type="(response: HttpResponse<T>) => HttpResponse<T> | Promise<HttpResponse<T>>">
+  Called for every 2xx response. Return the (modified) response.
+</ResponseField>
+
+<ResponseField name="responseError" type="(rejection: any) => HttpResponse<T> | Promise<HttpResponse<T>>">
+  Called when a response has a non-2xx status or when a previous response interceptor rejects.
+</ResponseField>
+
+<Note>
+  Interceptors are applied to requests in array order and to responses in reverse order, so the last-registered interceptor wraps the outermost layer.
+</Note>
+
+---
+
+## Error handling
+
+Rejected promises carry the same `HttpResponse` shape but with a non-2xx `status`.
+
+```typescript
+$http.get('/api/data').then(
+  (response) => {
+    // 2xx — response.data is available
+  },
+  (rejection) => {
+    console.error(rejection.status, rejection.data);
+  }
+);
+```
+
+A `status` of `0` or `-1` indicates a network failure, timeout, or aborted request. Check `rejection.xhrStatus` to distinguish between `"error"`, `"timeout"`, and `"abort"`.

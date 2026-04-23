@@ -1,0 +1,284 @@
+---
+title: "Typed REST resources with the $rest service"
+description: "Define typed CRUD endpoints once and get list, read, create, update, and delete methods backed by $http and RFC 6570 URI templates."
+---
+
+`$rest` is a factory service that wraps `$http` with a typed CRUD interface. You provide a base URL and an optional entity class; `$rest` expands RFC 6570 URI templates, performs fetch operations, and automatically maps raw JSON responses into class instances. The result is a strongly-typed resource object with no boilerplate.
+
+## How it works
+
+`RestProvider` registers resource definitions at config time. When the DI system bootstraps, the provider creates a `RestService` instance for each definition — injecting the live `$http` service — and exposes a factory function so you can also create ad-hoc resources at runtime.
+
+## Registering a resource
+
+Use `$restProvider.rest()` inside a `config` block to declare a resource before your application runs.
+
+```typescript
+angular.config(($restProvider) => {
+  $restProvider.rest(
+    "users",            // resource name (for documentation / DI key)
+    "/api/users",       // base URL (supports RFC 6570 templates)
+    User,               // optional entity class
+    { timeout: 5000 },  // optional $http config options
+  );
+});
+```
+
+<ParamField body="name" type="string" required>
+  A human-readable name for this resource. Used internally to key the resource in the services map.
+</ParamField>
+
+<ParamField body="url" type="string" required>
+  The base URL for the resource. Supports RFC 6570 URI template syntax — any `{variable}` in the URL is expanded from the `params` argument passed to individual methods.
+</ParamField>
+
+<ParamField body="entityClass" type="new (data: any) => T">
+  An optional constructor. When provided, each JSON response object is passed to `new entityClass(data)`, giving you typed instances with computed properties and methods.
+</ParamField>
+
+<ParamField body="options" type="Record<string, any>">
+  Additional options merged into every `$http` request config for this resource. Useful for setting `timeout`, `withCredentials`, or custom `headers`.
+</ParamField>
+
+## Creating a resource at runtime
+
+The `$rest` service is itself a factory function, so you can create resource instances anywhere you inject it.
+
+```typescript
+class ProductsController {
+  static $inject = ["$rest"];
+  private products: RestService<Product>;
+
+  constructor($rest: RestFactory) {
+    this.products = $rest<Product>("/api/products", Product);
+  }
+}
+```
+
+## `RestService` methods
+
+All methods are `async` and return typed promises.
+
+### `list(params?)`
+
+Fetches all records. URI template variables in the base URL are expanded from `params`; remaining keys are sent as query string parameters.
+
+```typescript
+const users = await userResource.list();
+// GET /api/users
+// returns: User[]
+
+const adminUsers = await userResource.list({ role: "admin" });
+// GET /api/users?role=admin
+// returns: User[]
+```
+
+<ResponseField name="returns" type="Promise<T[]>">
+  Resolves to an array of entity instances (or raw objects if no `entityClass` was configured). Returns an empty array if the response body is not an array.
+</ResponseField>
+
+### `read(id, params?)`
+
+Fetches a single record by ID.
+
+```typescript
+const user = await userResource.read(42);
+// GET /api/users/42
+// returns: User | null
+```
+
+<ParamField body="id" type="ID" required>
+  The resource identifier. Appended to the base URL as `/{id}`.
+</ParamField>
+
+<ParamField body="params" type="Record<string, any>">
+  Optional query parameters sent alongside the request.
+</ParamField>
+
+<ResponseField name="returns" type="Promise<T | null>">
+  Resolves to a single entity instance, or `null` if the response is empty.
+</ResponseField>
+
+### `create(item)`
+
+Creates a new record with a POST request. The item is serialized to JSON automatically by `$http`.
+
+```typescript
+const newUser = await userResource.create({ name: "Alice", role: "editor" });
+// POST /api/users  { name: "Alice", role: "editor" }
+// returns: User
+```
+
+<ParamField body="item" type="T" required>
+  The object to create. Must not be `null` or `undefined`.
+</ParamField>
+
+<ResponseField name="returns" type="Promise<T>">
+  Resolves to the created entity, mapped through `entityClass` if one is configured.
+</ResponseField>
+
+### `update(id, item)`
+
+Updates an existing record with a PUT request. Returns `null` if the server returns an error.
+
+```typescript
+const updated = await userResource.update(42, { name: "Alice Smith" });
+// PUT /api/users/42  { name: "Alice Smith" }
+// returns: User | null
+```
+
+<ParamField body="id" type="ID" required>
+  The resource identifier.
+</ParamField>
+
+<ParamField body="item" type="Partial<T>" required>
+  Fields to update. The full object is sent even when only a subset of fields changed.
+</ParamField>
+
+<ResponseField name="returns" type="Promise<T | null>">
+  Resolves to the updated entity, or `null` on error.
+</ResponseField>
+
+### `delete(id)`
+
+Deletes a record by ID with a DELETE request. Returns a boolean indicating success.
+
+```typescript
+const ok = await userResource.delete(42);
+// DELETE /api/users/42
+// returns: true
+```
+
+<ParamField body="id" type="ID" required>
+  The resource identifier. Must not be `null` or `undefined`.
+</ParamField>
+
+<ResponseField name="returns" type="Promise<boolean>">
+  `true` if the request succeeded; `false` on any error.
+</ResponseField>
+
+### `buildUrl(template, params)`
+
+Exposes the RFC 6570 expander directly. Useful for constructing related URLs.
+
+```typescript
+const url = userResource.buildUrl("/api/repos/{owner}/{repo}", {
+  owner: "angular-wave",
+  repo: "angular.ts",
+});
+// "/api/repos/angular-wave/angular.ts"
+```
+
+## URI template expansion (RFC 6570)
+
+`$rest` uses a full RFC 6570 Level 4 URI template implementation. All standard operators are supported.
+
+| Template | Variables | Result |
+|---|---|---|
+| `/users/{id}` | `{ id: 10 }` | `/users/10` |
+| `/search{?q,lang}` | `{ q: "hello world", lang: "en" }` | `/search?q=hello%20world&lang=en` |
+| `/repos/{owner}/{repo}/issues{?labels*}` | `{ owner: "x", repo: "y", labels: ["bug", "ui"] }` | `/repos/x/y/issues?labels=bug&labels=ui` |
+| `/files{/path*}` | `{ path: ["docs", "api"] }` | `/files/docs/api` |
+
+<Note>
+Variables present in the template are consumed for URL expansion. Any remaining keys in the `params` argument are forwarded as query string parameters through `$http`.
+</Note>
+
+## Entity class mapping
+
+When you provide an `entityClass`, every raw JSON object from the server is passed through `new entityClass(data)`. This gives you:
+
+- Typed instances with TypeScript methods and getters
+- Computed/derived properties from raw data
+- Default values and data normalization in a single place
+
+```typescript
+class User {
+  id: number;
+  name: string;
+  email: string;
+  createdAt: Date;
+
+  constructor(data: any) {
+    this.id = data.id;
+    this.name = data.name;
+    this.email = data.email;
+    this.createdAt = new Date(data.created_at); // normalize snake_case
+  }
+
+  get displayName(): string {
+    return this.name || this.email;
+  }
+
+  isNew(): boolean {
+    const age = Date.now() - this.createdAt.getTime();
+    return age < 7 * 24 * 60 * 60 * 1000; // within 7 days
+  }
+}
+
+// All responses from userResource are now User instances
+const user = await userResource.read(1);
+console.log(user.displayName); // works — it's a real User instance
+console.log(user.isNew());     // works
+```
+
+## Full example
+
+```typescript
+// 1. Define the entity class
+class Article {
+  id: number;
+  title: string;
+  publishedAt: Date;
+
+  constructor(data: any) {
+    this.id = data.id;
+    this.title = data.title;
+    this.publishedAt = new Date(data.published_at);
+  }
+}
+
+// 2. Register the resource
+angular.config(($restProvider) => {
+  $restProvider.rest("articles", "/api/articles", Article);
+});
+
+// 3. Use in a controller
+class ArticleController {
+  static $inject = ["$rest"];
+  articles: Article[] = [];
+  loading = false;
+
+  constructor(private $rest: RestFactory) {}
+
+  async loadArticles() {
+    this.loading = true;
+    const resource = this.$rest<Article>("/api/articles", Article);
+    this.articles = await resource.list({ page: 1, limit: 20 });
+    this.loading = false;
+  }
+
+  async publishArticle(draft: Partial<Article>) {
+    const resource = this.$rest<Article>("/api/articles", Article);
+    const created = await resource.create(draft as Article);
+    this.articles.unshift(created as Article);
+  }
+
+  async removeArticle(id: number) {
+    const resource = this.$rest<Article>("/api/articles", Article);
+    const ok = await resource.delete(id);
+    if (ok) {
+      this.articles = this.articles.filter((a) => a.id !== id);
+    }
+  }
+}
+```
+
+<Columns cols={2}>
+  <Card title="$http service" icon="arrow-up-from-bracket" href="/services/http">
+    The underlying HTTP client that powers `$rest`.
+  </Card>
+  <Card title="Routing" icon="route" href="/services/routing">
+    Navigate to resource detail views with `$state.go()`.
+  </Card>
+</Columns>

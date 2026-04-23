@@ -1,0 +1,322 @@
+---
+title: "Making HTTP requests with the $http service"
+description: "Send GET, POST, PUT, DELETE, and PATCH requests using the $http service. Learn about interceptors, transforms, headers, and error handling."
+---
+
+The `$http` service is AngularTS's built-in HTTP client. It wraps `XMLHttpRequest`, handles JSON serialization and response parsing automatically, integrates with the dependency injector, and provides a global interceptor pipeline so you can add auth headers or log errors in one place.
+
+## Basic usage
+
+`$http` accepts a configuration object and returns a `Promise<HttpResponse<T>>`. For the common methods — GET, POST, PUT, DELETE, PATCH, HEAD — shorthand methods are also available.
+
+```typescript
+// Low-level request
+$http<User>({
+  method: "GET",
+  url: "/api/users/42",
+}).then((response) => {
+  console.log(response.data); // typed as User
+});
+
+// Shorthand GET
+$http.get<User>("/api/users/42").then((response) => {
+  console.log(response.data);
+});
+```
+
+## Request configuration
+
+The full `RequestConfig` object controls every aspect of a request.
+
+<ParamField body="method" type='"GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "HEAD" | "OPTIONS"' required>
+  HTTP method. Shorthand methods set this automatically.
+</ParamField>
+
+<ParamField body="url" type="string" required>
+  The request URL. May be a `$sce` trusted object for cross-origin requests under strict Contextual Escaping.
+</ParamField>
+
+<ParamField body="params" type="Record<string, string | number | boolean | null | unknown[]>">
+  Query parameters. Serialized by `$httpParamSerializer` and appended to the URL. Arrays produce repeated keys: `tag=a&tag=b`.
+</ParamField>
+
+<ParamField body="data" type="any">
+  Request body. Plain objects are JSON-serialized automatically. `File`, `Blob`, and `FormData` values are sent as-is.
+</ParamField>
+
+<ParamField body="headers" type="Record<string, string | Function>">
+  Per-request headers. Merged with provider-level defaults; a header set here overrides the matching default.
+</ParamField>
+
+<ParamField body="timeout" type="number | Promise<any>">
+  Abort the request after this many milliseconds, or when the supplied promise resolves.
+</ParamField>
+
+<ParamField body="withCredentials" type="boolean">
+  Send cookies with cross-origin requests. Overrides `$httpProvider.defaults.withCredentials`.
+</ParamField>
+
+<ParamField body="responseType" type="string">
+  Sets `xhr.responseType`. Use `"blob"` to download binary files, `"arraybuffer"` for typed array processing.
+</ParamField>
+
+<ParamField body="cache" type="boolean | Map<string, any>">
+  Cache GET responses. `true` uses the built-in in-memory cache; supply your own `Map`-compatible object for custom cache semantics.
+</ParamField>
+
+<ParamField body="transformRequest" type="Function | Function[]">
+  Transform the request body before sending. Receives `(data, headersGetter)` and must return the transformed value.
+</ParamField>
+
+<ParamField body="transformResponse" type="Function | Function[]">
+  Transform response data after receiving. Receives `(data, headersGetter, status)`.
+</ParamField>
+
+<ParamField body="paramSerializer" type="string | Function">
+  Override query string serialization. Pass a DI token string or a `(params) => string` function.
+</ParamField>
+
+## Response object
+
+Every successful request resolves to an `HttpResponse<T>`.
+
+<ResponseField name="data" type="T">
+  The response body, automatically parsed from JSON when the `Content-Type` is `application/json` or when the body looks like JSON.
+</ResponseField>
+
+<ResponseField name="status" type="number">
+  HTTP status code. Responses outside the 200–299 range cause the promise to reject.
+</ResponseField>
+
+<ResponseField name="statusText" type="string">
+  Human-readable status message, e.g. `"OK"` or `"Not Found"`.
+</ResponseField>
+
+<ResponseField name="headers" type="HttpHeadersGetter">
+  Call with no arguments to get all headers as an object, or pass a header name to get a single value.
+
+  ```typescript
+  response.headers("content-type"); // "application/json;charset=utf-8"
+  response.headers(); // { "content-type": "...", ... }
+  ```
+</ResponseField>
+
+<ResponseField name="config" type="RequestConfig">
+  The original request configuration, useful in interceptors for retry logic.
+</ResponseField>
+
+<ResponseField name="xhrStatus" type='"complete" | "error" | "timeout" | "abort"'>
+  The final transport status. Distinguish a network error from a timeout with this field.
+</ResponseField>
+
+## Shorthand methods
+
+<Tabs>
+  <Tab title="GET with params">
+    ```typescript
+    interface Article {
+      id: number;
+      title: string;
+      body: string;
+    }
+
+    $http
+      .get<Article[]>("/api/articles", {
+        params: { category: "news", page: 1, tags: ["featured", "breaking"] },
+      })
+      .then((res) => {
+        // URL: /api/articles?category=news&page=1&tags=featured&tags=breaking
+        this.articles = res.data;
+      })
+      .catch((err) => {
+        console.error("Failed:", err.status, err.statusText);
+      });
+    ```
+  </Tab>
+  <Tab title="POST with JSON">
+    ```typescript
+    interface CreateUserPayload {
+      name: string;
+      email: string;
+    }
+
+    interface User extends CreateUserPayload {
+      id: number;
+      createdAt: string;
+    }
+
+    $http
+      .post<User>("/api/users", { name: "Alice", email: "alice@example.com" })
+      .then((res) => {
+        console.log("Created user ID:", res.data.id);
+      });
+    // Content-Type: application/json;charset=utf-8 is set automatically
+    ```
+  </Tab>
+  <Tab title="PUT and DELETE">
+    ```typescript
+    // Update a resource
+    $http
+      .put<User>("/api/users/42", { name: "Alice Smith" })
+      .then((res) => (this.user = res.data));
+
+    // Delete a resource — resolves even on 404 by default
+    $http
+      .delete("/api/users/42")
+      .then(() => console.log("Deleted"))
+      .catch((err) => console.error(err.status));
+    ```
+  </Tab>
+  <Tab title="File upload">
+    ```typescript
+    const formData = new FormData();
+    formData.append("avatar", fileInput.files[0]);
+
+    $http
+      .post("/api/users/42/avatar", formData, {
+        // FormData is sent as-is; $http removes the default Content-Type
+        // so the browser can set the correct multipart boundary.
+        uploadEventHandlers: {
+          progress(event: ProgressEvent) {
+            console.log(Math.round((event.loaded / event.total) * 100) + "%");
+          },
+        },
+      })
+      .then((res) => console.log("Uploaded:", res.data));
+    ```
+  </Tab>
+</Tabs>
+
+## Default headers
+
+`$http` sets these headers on every request by default:
+
+| Header | Default value | Applied to |
+|---|---|---|
+| `Accept` | `application/json, text/plain, */*` | All requests |
+| `Content-Type` | `application/json;charset=utf-8` | POST, PUT, PATCH |
+| `X-XSRF-TOKEN` | Value from `XSRF-TOKEN` cookie | Same-origin requests |
+
+Override defaults for all requests via `$httpProvider.defaults`, or at runtime via `$http.defaults`:
+
+```typescript
+// In a config block
+angular.config(($httpProvider) => {
+  $httpProvider.defaults.headers.common["Authorization"] = "Bearer token";
+  $httpProvider.defaults.withCredentials = true;
+});
+
+// At runtime
+angular.run(($http) => {
+  $http.defaults.headers.common["X-App-Version"] = "2.1.0";
+});
+```
+
+## Interceptors
+
+Interceptors let you modify every request and response globally. Each interceptor is a factory registered on `$httpProvider.interceptors`. Request interceptors run in registration order; response interceptors run in reverse order.
+
+```typescript
+angular.config(($httpProvider) => {
+  $httpProvider.interceptors.push(($q) => ({
+    // Attach an auth token to every outbound request
+    request(config) {
+      config.headers["Authorization"] = `Bearer ${localStorage.getItem("token")}`;
+      return config;
+    },
+
+    // Handle 401 globally — redirect to login
+    responseError(rejection) {
+      if (rejection.status === 401) {
+        window.location.href = "/login";
+        return $q.reject(rejection);
+      }
+      return $q.reject(rejection);
+    },
+  }));
+});
+```
+
+<Note>
+Interceptors can return a modified config/response directly or return a promise. Returning a promise allows asynchronous operations like token refresh.
+</Note>
+
+The four interceptor hooks are:
+
+| Hook | When it runs | Receives |
+|---|---|---|
+| `request(config)` | Before the request is sent | `RequestConfig` |
+| `requestError(rejection)` | When a previous request interceptor throws | Rejection value |
+| `response(response)` | After a successful response | `HttpResponse<T>` |
+| `responseError(rejection)` | After a non-2xx response | Rejected `HttpResponse<T>` |
+
+## `$httpParamSerializer`
+
+By default, query parameters are serialized alphabetically with these rules:
+
+- `{ foo: 'bar' }` → `foo=bar`
+- `{ foo: new Date(...) }` → `foo=2025-01-01T00%3A00%3A00.000Z` (ISO 8601, URL-encoded)
+- `{ foo: ['a', 'b'] }` → `foo=a&foo=b` (repeated key per array element)
+- `{ foo: { bar: 'baz' } }` → `foo=%7B%22bar%22%3A%22baz%22%7D` (JSON-serialized, URL-encoded)
+- `null`, `undefined`, and functions are omitted
+
+Override the serializer globally or per-request:
+
+```typescript
+// Per-request override with a custom serializer
+$http.get("/api/search", {
+  params: { tags: ["news", "featured"] },
+  paramSerializer(params) {
+    return Object.entries(params)
+      .flatMap(([k, v]) =>
+        Array.isArray(v) ? v.map((item) => `${k}[]=${item}`) : [`${k}=${v}`],
+      )
+      .join("&");
+  },
+});
+// URL: /api/search?tags[]=news&tags[]=featured
+```
+
+## Error handling
+
+A rejected `HttpResponse` is passed to `.catch()`. All error fields are present, including status and headers.
+
+```typescript
+$http
+  .get<User>("/api/users/99")
+  .then((res) => (this.user = res.data))
+  .catch((err: HttpResponse<{ message: string }>) => {
+    if (err.xhrStatus === "timeout") {
+      this.error = "Request timed out — please try again.";
+    } else if (err.status === 404) {
+      this.error = "User not found.";
+    } else if (err.status === 0) {
+      this.error = "Network error — check your connection.";
+    } else {
+      this.error = err.data?.message ?? `Error ${err.status}`;
+    }
+  });
+```
+
+<Warning>
+HTTP status 0 means the browser blocked the request (CORS policy, network offline, or a cancelled request). It does not mean the server returned 0.
+</Warning>
+
+## XSRF protection
+
+`$http` automatically reads the `XSRF-TOKEN` cookie and sends its value in the `X-XSRF-TOKEN` request header — but only for requests to origins listed in `$httpProvider.xsrfTrustedOrigins`. By default, cross-origin requests do **not** receive the token.
+
+```typescript
+angular.config(($httpProvider) => {
+  $httpProvider.xsrfTrustedOrigins.push("https://api.example.com");
+});
+```
+
+<Columns cols={2}>
+  <Card title="REST resources" icon="database" href="/services/rest">
+    Typed CRUD wrapper built on top of `$http` with URI template support.
+  </Card>
+  <Card title="Real-time services" icon="wifi" href="/services/realtime">
+    WebSocket and SSE connections with automatic reconnect.
+  </Card>
+</Columns>

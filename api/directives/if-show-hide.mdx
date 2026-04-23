@@ -1,0 +1,113 @@
+---
+title: "ng-if, ng-show, ng-hide, ng-switch API reference"
+description: "API reference for AngularTS conditional rendering directives: ng-if, ng-show, ng-hide, ng-switch, ng-cloak — attributes, scope behavior, and animation hooks."
+---
+
+AngularTS provides several directives for conditional rendering. They differ in whether the element is removed from the DOM or merely hidden, and in how they handle the child scope.
+
+## ng-if
+
+Adds or removes an element from the DOM based on the truthiness of an expression. When the element is removed, its scope and all child scopes are destroyed. When re-added, a fresh scope is created.
+
+```html
+<div ng-if="user.isLoggedIn">
+  Welcome back, {{ user.name }}!
+</div>
+```
+
+<ParamField path="ng-if" type="expression" required>
+  When truthy, the element is rendered. When falsy, the element and its scope are destroyed and removed from the DOM.
+</ParamField>
+
+**Animation hooks:** `.ng-enter` / `.ng-enter-active` when added, `.ng-leave` / `.ng-leave-active` when removed.
+
+<Note>
+`ng-if` creates a child scope. If you bind `ng-model` inside an `ng-if`, write to an object property (`obj.field`) rather than a primitive to avoid scope shadowing issues.
+</Note>
+
+## ng-show / ng-hide
+
+Toggles the CSS `display` property of an element without removing it from the DOM. The element's scope is always alive, regardless of visibility.
+
+```html
+<div ng-show="isLoading">Loading...</div>
+<div ng-hide="isLoading">Content here</div>
+```
+
+<ParamField path="ng-show" type="expression" required>
+  When truthy, the element is visible (removes the `ng-hide` CSS class). When falsy, the element is hidden.
+</ParamField>
+
+<ParamField path="ng-hide" type="expression" required>
+  Inverse of `ng-show`. When truthy, the element is hidden.
+</ParamField>
+
+**Animation hooks:** `.ng-hide-add` / `.ng-hide-add-active` when hiding, `.ng-hide-remove` / `.ng-hide-remove-active` when showing.
+
+### ng-if vs ng-show/hide
+
+| Aspect | `ng-if` | `ng-show` / `ng-hide` |
+|---|---|---|
+| DOM presence | Removed when false | Always in DOM |
+| Scope lifetime | Destroyed when false | Always alive |
+| Child watchers | Removed when false | Always active |
+| Initial render cost | Only when true | Always rendered |
+| Animation events | `ng-enter` / `ng-leave` | `ng-hide-add` / `ng-hide-remove` |
+
+**Use `ng-if`** when the content is expensive to render or when you want to prevent hidden content from making network requests.  
+**Use `ng-show/hide`** when toggling frequently and you need instant re-display without re-initialization.
+
+## ng-switch
+
+Conditionally renders one of several templates based on the value of an expression. Similar to a JavaScript `switch` statement.
+
+```html
+<div ng-switch="user.role">
+  <div ng-switch-when="admin">Admin panel</div>
+  <div ng-switch-when="editor">Editor tools</div>
+  <div ng-switch-default>Standard view</div>
+</div>
+```
+
+<ParamField path="ng-switch" type="expression" required>
+  The value to switch on. Applied to the container element.
+</ParamField>
+
+<ParamField path="ng-switch-when" type="string" required>
+  The value to match against `ng-switch`. The element is rendered when the switch value equals this.
+</ParamField>
+
+<ParamField path="ng-switch-default" type="none">
+  Rendered when no `ng-switch-when` matches. No value required.
+</ParamField>
+
+Multiple `ng-switch-when` values match the same element:
+
+```html
+<div ng-switch="status">
+  <div ng-switch-when="pending" ng-switch-when="processing">In progress</div>
+  <div ng-switch-when="done">Complete</div>
+</div>
+```
+
+**Animation hooks:** `.ng-enter` / `.ng-leave` on matched/unmatched elements.
+
+## ng-cloak
+
+Hides elements until AngularTS has compiled them, preventing the raw `{{ }}` template syntax from briefly appearing on page load.
+
+```html
+<style>[ng-cloak] { display: none !important; }</style>
+
+<body ng-cloak>
+  <h1>{{ pageTitle }}</h1>
+</body>
+```
+
+<ParamField path="ng-cloak" type="none">
+  No value. The directive removes itself (and the `ng-cloak` CSS rule no longer applies) once compilation is complete.
+</ParamField>
+
+<Tip>
+Place `ng-cloak` on `<body>` or the root `ng-app` element to hide all template syntax at once. Alternatively, use `ng-bind` instead of `{{ }}` for critical above-the-fold content.
+</Tip>

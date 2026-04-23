@@ -1,0 +1,149 @@
+---
+title: "Router directives: ng-view, ng-sref, ng-sref-active"
+description: "Reference for ng-view, ng-sref, ng-sref-active, and ng-state: render active router states and build type-safe navigation links in AngularTS templates."
+---
+
+AngularTS's built-in router provides three directives for wiring state-based navigation into your templates. They integrate with `$state`, `$stateRegistry`, and `$transitions` to keep the URL, active state, and rendered view in sync.
+
+## ng-view
+
+Marks the element where the router renders the active state's template. When the active state changes, the content inside `ng-view` is replaced with the new state's template, compiled into a new scope.
+
+```html
+<!-- As an element -->
+<ng-view></ng-view>
+
+<!-- As an attribute -->
+<div ng-view></div>
+
+<!-- Named view (for multiple named views in one state) -->
+<div ng-view="sidebar"></div>
+```
+
+<ParamField path="ng-view" type="string">
+  Optional view name. When omitted, this outlet renders the unnamed (default) view of the active state. When specified, renders the named view from the state's `views` configuration.
+</ParamField>
+
+States define their templates in `$stateRegistry`:
+
+```javascript
+$stateRegistry.register({
+  name: 'home',
+  url: '/home',
+  template: '<h1>Home</h1>'
+});
+
+// Named views:
+$stateRegistry.register({
+  name: 'dashboard',
+  url: '/dashboard',
+  views: {
+    '': { template: '<p>Main content</p>' },
+    'sidebar': { template: '<nav>Sidebar</nav>' }
+  }
+});
+```
+
+## ng-sref
+
+Generates an `href` attribute pointing to a named state and handles click navigation. Equivalent to `<a href="...">` but driven by state name rather than a raw URL.
+
+```html
+<!-- Simple state link -->
+<a ng-sref="home">Go home</a>
+
+<!-- State with parameters -->
+<a ng-sref="user.profile({ userId: user.id })">{{ user.name }}</a>
+
+<!-- State with query params -->
+<a ng-sref="search({ q: 'angular', page: 1 })">Search</a>
+```
+
+<ParamField path="ng-sref" type="expression" required>
+  State name, optionally followed by a params object in parentheses: `"stateName"` or `"stateName({ param: value })"`. The expression is evaluated in the current scope.
+</ParamField>
+
+<ParamField path="ng-sref-opts" type="object">
+  Options passed to `$state.go()`. Common options: `{ reload: true }`, `{ inherit: false }`, `{ location: 'replace' }`.
+
+  ```html
+  <a ng-sref="home" ng-sref-opts="{ reload: true }">Reload Home</a>
+  ```
+</ParamField>
+
+## ng-sref-active
+
+Adds a CSS class to the element when the referenced state (or any of its descendants) is active. Used to highlight active navigation links.
+
+```html
+<nav>
+  <a ng-sref="home" ng-sref-active="active">Home</a>
+  <a ng-sref="about" ng-sref-active="active">About</a>
+  <a ng-sref="users" ng-sref-active="active">Users</a>
+</nav>
+```
+
+<ParamField path="ng-sref-active" type="string" required>
+  CSS class name(s) to apply when the state is active. Multiple classes separated by spaces are supported.
+</ParamField>
+
+`ng-sref-active` uses `$state.includes()` — it is active for the referenced state AND any of its child states.
+
+```html
+<!-- Active for "users" and "users.detail", "users.edit", etc. -->
+<a ng-sref="users" ng-sref-active="active">Users</a>
+```
+
+### ng-sref-active-eq
+
+Strict variant that only activates for an exact state match (uses `$state.is()` rather than `$state.includes()`):
+
+```html
+<!-- Only active when exactly on "users" state, not "users.detail" -->
+<a ng-sref="users" ng-sref-active-eq="active">Users</a>
+```
+
+## ng-state
+
+A dynamic alternative to `ng-sref` where both the state name and params come from scope expressions rather than being hardcoded in the attribute.
+
+```html
+<a ng-state="currentState" ng-state-params="currentParams">Navigate</a>
+```
+
+<ParamField path="ng-state" type="expression" required>
+  Expression that evaluates to a state name string.
+</ParamField>
+
+<ParamField path="ng-state-params" type="expression">
+  Expression that evaluates to the params object for the state.
+</ParamField>
+
+```javascript
+$scope.currentState = 'user.profile';
+$scope.currentParams = { userId: 42 };
+```
+
+## Navigation example
+
+```html
+<nav ng-controller="NavController">
+  <ul>
+    <li ng-sref-active="active"><a ng-sref="home">Home</a></li>
+    <li ng-sref-active="active"><a ng-sref="products">Products</a></li>
+    <li ng-sref-active="active"><a ng-sref="about">About</a></li>
+  </ul>
+</nav>
+
+<main>
+  <ng-view></ng-view>
+</main>
+```
+
+```javascript
+angular.module('app').config(function($stateRegistry) {
+  $stateRegistry.register({ name: 'home',     url: '/home',     template: '<h1>Home</h1>' });
+  $stateRegistry.register({ name: 'products', url: '/products', template: '<h1>Products</h1>' });
+  $stateRegistry.register({ name: 'about',    url: '/about',    template: '<h1>About</h1>' });
+});
+```

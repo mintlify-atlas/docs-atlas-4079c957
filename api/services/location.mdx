@@ -1,0 +1,253 @@
+---
+title: "$location Service — URL Management API Reference"
+description: "API reference for the $location service: path, search, hash, url, absUrl, host, port, protocol, replace, history state, and location events."
+keywords: ["$location", "URL", "routing", "history", "hash", "AngularTS"]
+---
+
+The `$location` service synchronizes the browser's address bar with the application. It parses the current URL into components (path, search, hash) and provides getters and setters for each. When the application changes `$location`, the browser history is updated via `history.pushState` (in HTML5 mode) or the hash fragment. Conversely, when the user navigates (via back/forward or by clicking links), `$location` updates itself and broadcasts change events to the scope tree.
+
+`$location` is an instance of the `Location` class created and configured by `LocationProvider` during bootstrap.
+
+## Getter/setter pattern
+
+Every method on `$location` is dual-mode: calling it **without arguments** returns the current value; calling it **with an argument** sets the value and returns `$location` for chaining.
+
+```typescript
+// Get the current path
+$location.path();            // → '/users/42'
+
+// Set the path (triggers navigation)
+$location.path('/settings'); // → $location (chainable)
+
+// Chain multiple setters
+$location.path('/search').search({ q: 'angular' }).hash('results');
+```
+
+---
+
+## Methods
+
+### `$location.path()`
+
+Get or set the URL path component.
+
+```typescript
+$location.path(): string
+$location.path(path: string | number | null): this
+```
+
+<ParamField path="path" type="string | number | null">
+  New path value. A leading slash is added automatically if absent. Pass `null` to clear the path.
+</ParamField>
+
+<ResponseField name="returns (getter)" type="string">
+  The current path, always beginning with `/`.
+</ResponseField>
+
+```typescript
+$location.path();           // '/dashboard'
+$location.path('/profile'); // navigates to /profile
+```
+
+---
+
+### `$location.search()`
+
+Get or set the query string.
+
+```typescript
+$location.search(): Record<string, any>
+$location.search(search: string | number | Record<string, any>): this
+$location.search(search: string | number, paramValue: string | number | boolean | string[] | null): this
+```
+
+<ParamField path="search" type="string | number | Record<string, any>">
+  When a string or number: parsed as a query string. When an object: replaces the entire search params map (keys with `null` values are removed).
+</ParamField>
+
+<ParamField path="paramValue" type="string | number | boolean | string[] | null">
+  When provided alongside a string `search` key, sets only that one parameter. Pass `null` or `undefined` to delete the key.
+</ParamField>
+
+<ResponseField name="returns (getter)" type="Record<string, any>">
+  The current search parameters as a key-value object.
+</ResponseField>
+
+```typescript
+$location.search();                          // { q: 'angular', page: '2' }
+$location.search({ q: 'typescript' });       // replaces all params
+$location.search('page', 3);                 // sets only 'page'
+$location.search('page', null);              // removes 'page'
+```
+
+---
+
+### `$location.hash()`
+
+Get or set the URL hash fragment (the part after `#`, excluding `#` itself).
+
+```typescript
+$location.hash(): string
+$location.hash(hash: string | number | null): this
+```
+
+<ParamField path="hash" type="string | number | null">
+  New hash value. Pass `null` or an empty string to clear it.
+</ParamField>
+
+<ResponseField name="returns (getter)" type="string">
+  Current hash fragment, without the leading `#`.
+</ResponseField>
+
+```typescript
+$location.hash();          // 'section-2'
+$location.hash('top');     // scrolls link to #top
+```
+
+---
+
+### `$location.url()`
+
+Get or set the full URL path, search, and hash as a single string (everything after the application base, i.e., no origin).
+
+```typescript
+$location.url(): string
+$location.url(url: string): this
+```
+
+<ParamField path="url" type="string">
+  URL string in the form `/path?query#hash`. Parses and applies all three components atomically.
+</ParamField>
+
+<ResponseField name="returns (getter)" type="string">
+  Combined `/path?search#hash` string.
+</ResponseField>
+
+```typescript
+$location.url();                        // '/users?role=admin#list'
+$location.url('/login?redirect=/home'); // sets path, search, and hash
+```
+
+---
+
+### `$location.absUrl()`
+
+Returns the absolute URL of the current location, including the protocol, host, and base.
+
+```typescript
+$location.absUrl: string  // property, read-only
+```
+
+```typescript
+// https://example.com/app/dashboard?tab=overview
+console.log($location.absUrl);
+```
+
+---
+
+### `$location.host()`
+
+The hostname portion of the application's base URL (read-only in current implementation).
+
+```typescript
+// Available via the Location instance's appBase property
+```
+
+---
+
+### `$location.state()`
+
+Get or set the HTML5 History API state object associated with the current URL.
+
+```typescript
+$location.state(): History['state']
+$location.state(state: any): this
+```
+
+<ParamField path="state" type="any">
+  Any serializable value to store with the history entry (passed to `history.pushState`).
+</ParamField>
+
+<Warning>
+  `$location.state()` is only supported in HTML5 mode (`$locationProvider.html5Mode({ enabled: true })`). Calling the setter in hash mode throws an error.
+</Warning>
+
+---
+
+## Location events
+
+`$location` broadcasts two events on `$rootScope` when the browser URL changes.
+
+### `$locationChangeStart`
+
+Broadcast before the location change is committed. Listeners can call `event.preventDefault()` to cancel the navigation.
+
+```typescript
+$scope.$on('$locationChangeStart', (event, newUrl, oldUrl, newState, oldState) => {
+  if (!isAuthenticated()) {
+    event.preventDefault();
+    $location.path('/login');
+  }
+});
+```
+
+### `$locationChangeSuccess`
+
+Broadcast after the location change has been applied and the browser URL updated.
+
+```typescript
+$scope.$on('$locationChangeSuccess', (event, newUrl, oldUrl) => {
+  analytics.track('pageview', newUrl);
+});
+```
+
+---
+
+## `$locationProvider` — configuration
+
+Configure `$location` behavior during the config phase.
+
+### `$locationProvider.html5Mode(mode)`
+
+Enable or configure HTML5 `pushState` mode.
+
+```typescript
+$locationProvider.html5Mode(mode: boolean | Html5Mode): this
+```
+
+<ParamField path="mode" type="boolean | Html5Mode">
+  Pass `true` as a shorthand for `{ enabled: true }`, or a full `Html5Mode` config object.
+  <Expandable title="Html5Mode properties">
+    <ParamField path="enabled" type="boolean" default="true">
+      Use `history.pushState` when available. Falls back to hash-prefixed URLs in unsupported browsers.
+    </ParamField>
+    <ParamField path="requireBase" type="boolean" default="false">
+      When `true`, throws during bootstrap if a `<base>` tag is missing.
+    </ParamField>
+    <ParamField path="rewriteLinks" type="boolean | string" default="true">
+      Intercept `<a>` clicks and rewrite them as `$location` changes instead of full page reloads. Set to a string attribute name to restrict rewriting to links that have that attribute.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+```typescript
+angular.module('myApp').config(['$locationProvider', ($locationProvider) => {
+  $locationProvider.html5Mode({ enabled: true, requireBase: false });
+}]);
+```
+
+### `$locationProvider.hashPrefix(prefix)`
+
+Set the prefix used before hash-bang paths in hash mode.
+
+```typescript
+$locationProvider.hashPrefix(prefix: string): this
+```
+
+<ParamField path="prefix" type="string" default='"!"'>
+  The character(s) to insert between `#` and the path. The default `"!"` produces URLs like `#!/path`.
+</ParamField>
+
+```typescript
+$locationProvider.hashPrefix(''); // URLs like #!/path → #/path
+```

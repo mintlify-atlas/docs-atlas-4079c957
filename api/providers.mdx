@@ -1,0 +1,215 @@
+---
+title: "Provider configuration API reference"
+description: "Configure AngularTS before bootstrap: $compileProvider, $httpProvider, $locationProvider, $animateProvider, $logProvider, $rootScopeProvider, and $ariaProvider."
+---
+
+Providers are the configuration-phase counterparts to services. They are only injectable during the `.config()` phase of module initialization — before the application runs. Use providers to configure services before any request is made or any controller is created.
+
+```javascript
+angular.module('app', []).config(function($httpProvider, $locationProvider) {
+  $httpProvider.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
+  $locationProvider.html5Mode(true);
+});
+```
+
+---
+
+## $compileProvider
+
+Configures the compiler and sets URL sanitization rules.
+
+<ParamField path="directive(name, factory)" type="function">
+  Registers a new directive. Can be called before bootstrap to pre-register directives.
+</ParamField>
+
+<ParamField path="aHrefSanitizationTrustedUrlList(regexp)" type="RegExp | RegExp[]">
+  Sets the list of trusted URL patterns for `href` attributes. URLs not matching any pattern are replaced with `unsafe:`. Default allows `http`, `https`, `ftp`, `mailto`, `tel`, and relative URLs.
+</ParamField>
+
+<ParamField path="imgSrcSanitizationTrustedUrlList(regexp)" type="RegExp | RegExp[]">
+  Sets the list of trusted URL patterns for `src` attributes on images and media elements.
+</ParamField>
+
+<ParamField path="debugInfoEnabled(enabled)" type="boolean">
+  When `false`, removes debug information (scope references, binding classes) from the DOM for a performance boost in production. Default is `true`.
+
+  ```javascript
+  $compileProvider.debugInfoEnabled(false); // production
+  ```
+</ParamField>
+
+---
+
+## $httpProvider
+
+Configures defaults and interceptors for `$http`.
+
+<ParamField path="defaults" type="object">
+  Default request configuration merged into every request:
+  - `defaults.headers.common` — applied to all requests
+  - `defaults.headers.get` — applied to GET requests
+  - `defaults.headers.post` — applied to POST requests
+  - `defaults.transformRequest` — array of request transform functions
+  - `defaults.transformResponse` — array of response transform functions
+
+  ```javascript
+  $httpProvider.defaults.headers.common['Authorization'] = 'Bearer ' + token;
+  ```
+</ParamField>
+
+<ParamField path="interceptors" type="Array">
+  Array of interceptor factory names or inline factory functions. Each interceptor may implement `request`, `requestError`, `response`, `responseError`.
+
+  ```javascript
+  $httpProvider.interceptors.push(function($q) {
+    return {
+      request: function(config) {
+        config.headers['X-Timestamp'] = Date.now();
+        return config;
+      },
+      responseError: function(rejection) {
+        if (rejection.status === 401) { /* redirect to login */ }
+        return $q.reject(rejection);
+      }
+    };
+  });
+  ```
+</ParamField>
+
+<ParamField path="useApplyAsync(flag)" type="boolean">
+  When `true`, batches `$http` response processing into a single `$rootScope.$applyAsync` call, reducing the number of digest cycles for concurrent requests. Default is `false`.
+</ParamField>
+
+<ParamField path="xsrfTrustedOrigins" type="string[]">
+  List of trusted origins for XSRF token injection. The `X-XSRF-TOKEN` header is sent only to these origins.
+</ParamField>
+
+---
+
+## $locationProvider
+
+Configures URL mode and hash prefix.
+
+<ParamField path="html5Mode(mode)" type="boolean | object">
+  Enable HTML5 History API mode (clean URLs without `#`). Requires server-side configuration to return the app for all routes.
+
+  ```javascript
+  $locationProvider.html5Mode(true);
+  // Or with options:
+  $locationProvider.html5Mode({ enabled: true, requireBase: true });
+  ```
+</ParamField>
+
+<ParamField path="hashPrefix(prefix)" type="string">
+  Prefix character(s) after `#` in hash-bang mode. Default is `''`. AngularJS used `'!'` for hashbang URLs.
+
+  ```javascript
+  $locationProvider.hashPrefix('!'); // produces #!/path
+  ```
+</ParamField>
+
+---
+
+## $animateProvider
+
+Configures the animation system.
+
+<ParamField path="classNameFilter(regexp)" type="RegExp">
+  Only animate elements whose `className` matches this regular expression. Useful for opting specific elements in to animations without affecting the whole page.
+
+  ```javascript
+  $animateProvider.classNameFilter(/ng-animate/);
+  ```
+</ParamField>
+
+<ParamField path="register(className, factory)" type="function">
+  Registers a JavaScript animation factory for elements matching `className`.
+
+  ```javascript
+  $animateProvider.register('.my-animation', function() {
+    return { enter: function(el, done) { /* ... */ done(); } };
+  });
+  ```
+</ParamField>
+
+---
+
+## $logProvider
+
+<ParamField path="debugEnabled(flag)" type="boolean">
+  When `false`, suppresses `$log.debug()` calls. Default is `true`. Useful for silencing debug output in production.
+
+  ```javascript
+  $logProvider.debugEnabled(false);
+  ```
+</ParamField>
+
+---
+
+## $rootScopeProvider
+
+<ParamField path="digestTtl(limit)" type="number">
+  Maximum number of digest iterations before AngularTS throws an `infdig` error (infinite digest). Default is `10`. Increase only if you have a legitimate chain of watchers that requires more iterations.
+
+  ```javascript
+  $rootScopeProvider.digestTtl(15);
+  ```
+</ParamField>
+
+---
+
+## $ariaProvider
+
+Configures which ARIA attributes AngularTS automatically manages.
+
+<ParamField path="config(options)" type="object">
+  Pass an object with boolean flags to enable/disable specific ARIA attribute management:
+
+  ```javascript
+  $ariaProvider.config({
+    ariaHidden:   true,   // ng-show/ng-hide sets aria-hidden
+    ariaChecked:  true,   // ng-model on checkbox sets aria-checked
+    ariaDisabled: true,   // ng-disabled sets aria-disabled
+    ariaRequired: true,   // required sets aria-required
+    ariaReadonly: true,   // ng-readonly sets aria-readonly
+    ariaValue:    true,   // ng-model on range sets aria-value*
+    tabindex:     true    // add tabindex to interactive elements
+  });
+  ```
+</ParamField>
+
+---
+
+## $interpolateProvider
+
+<ParamField path="startSymbol(symbol)" type="string">
+  Changes the opening delimiter for interpolation expressions. Default is `{{`.
+</ParamField>
+
+<ParamField path="endSymbol(symbol)" type="string">
+  Changes the closing delimiter for interpolation expressions. Default is `}}`.
+
+  ```javascript
+  // Use [[ ]] instead of {{ }} (useful with server-side template engines)
+  $interpolateProvider.startSymbol('[[').endSymbol(']]');
+  ```
+</ParamField>
+
+---
+
+## $sceDelegateProvider
+
+<ParamField path="trustedResourceUrlList(patterns)" type="Array">
+  List of URL patterns (strings with `*`/`**` wildcards or RegExp objects) that are allowed as resource URLs (used by `ng-include`, the router, and other places that load external templates).
+
+  ```javascript
+  $sceDelegateProvider.trustedResourceUrlList([
+    'self',                          // same origin
+    'https://cdn.example.com/**'     // CDN
+  ]);
+  ```
+</ParamField>
+
+<ParamField path="bannedResourceUrlList(patterns)" type="Array">
+  URL patterns that are explicitly blocked, even if they match the trusted list.
+</ParamField>

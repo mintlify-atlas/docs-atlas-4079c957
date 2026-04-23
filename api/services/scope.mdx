@@ -1,0 +1,341 @@
+---
+title: "$rootScope / Scope Service API Reference"
+description: "Complete API reference for AngularTS scopes: $watch, $on, $emit, $broadcast, $new, $apply, $destroy, $eval, named scopes, and the reactive Proxy model."
+keywords: ["$rootScope", "scope", "$watch", "$broadcast", "$emit", "AngularTS reactivity"]
+---
+
+Scopes in AngularTS are reactive data containers implemented as ES6 `Proxy` objects. When a property on a scope changes, all registered watchers for that property are scheduled to run asynchronously via `queueMicrotask`. This removes the need for `$digest` loop polling used in AngularJS — changes are tracked at the property assignment level.
+
+Every application has exactly one `$rootScope`. Child scopes are created prototypically (via `$new`) or in isolation (via `$newIsolate`). Each scope carries a unique `$id`, a reference to its `$root`, and an optional `$parent`.
+
+## Properties
+
+<ResponseField name="$id" type="number">
+  Unique monotonically-increasing numeric identifier for this scope instance. Useful for debugging and distinguishing scopes in complex trees.
+</ResponseField>
+
+<ResponseField name="$root" type="ng.RootScopeService">
+  Reference to the root scope of the application. The same on every scope in the tree.
+</ResponseField>
+
+<ResponseField name="$parent" type="ng.Scope | undefined">
+  The parent scope. `undefined` on `$rootScope`.
+</ResponseField>
+
+<ResponseField name="$scopename" type="string | undefined">
+  Optional name for this scope. Setting `$scope.$scopename = 'myScope'` registers the scope so it can be retrieved by `$rootScope.$searchByName('myScope')` and `angular.getScopeByName('myScope')`.
+</ResponseField>
+
+<ResponseField name="$handler" type="Scope">
+  The internal `Scope` proxy handler. Exposed for advanced use cases; prefer the public API.
+</ResponseField>
+
+---
+
+## Methods
+
+### `$scope.$watch()`
+
+Register a watcher that runs its listener whenever the watched expression value changes.
+
+```typescript
+$scope.$watch(
+  watchProp: string,
+  listenerFn?: ng.ListenerFn,
+  lazy?: boolean
+): (() => void) | undefined
+```
+
+<ParamField path="watchProp" type="string" required>
+  An Angular expression string to watch. The expression is parsed and the reactive keys it references are extracted. When any of those keys change on the scope, `listenerFn` is scheduled. Supports simple identifiers (`"name"`), member expressions (`"user.age"`), binary expressions (`"a + b"`), call expressions (`"formatDate(date)"`), and more.
+</ParamField>
+
+<ParamField path="listenerFn" type="(newValue?: any, originalTarget?: object) => void">
+  Called when the watched expression produces a new value. Receives the new value and the original raw target object (pre-proxy) as arguments. If omitted, `$watch` evaluates the expression once and returns without registering.
+</ParamField>
+
+<ParamField path="lazy" type="boolean" default="false">
+  When `true`, the listener is **not** scheduled immediately on registration; it fires only on the first genuine change. Useful for avoiding redundant initial renders.
+</ParamField>
+
+<ResponseField name="returns" type="() => void">
+  A deregistration function. Call it to stop watching and free the listener.
+</ResponseField>
+
+```typescript
+// Watch a simple property
+const deregister = $scope.$watch('username', (newVal) => {
+  console.log('Username changed to', newVal);
+});
+
+// Watch a nested expression
+$scope.$watch('user.address.city', (city) => {
+  updateMap(city);
+});
+
+// Deregister when no longer needed
+$scope.$on('$destroy', deregister);
+```
+
+<Note>
+  Unlike AngularJS `$watch`, AngularTS does not use dirty-checking. The listener fires asynchronously via `queueMicrotask` whenever the underlying Proxy detects a property mutation.
+</Note>
+
+---
+
+### `$scope.$on()`
+
+Register an event listener for a named scope event.
+
+```typescript
+$scope.$on(name: string, listener: (...args: any[]) => any): () => void
+```
+
+<ParamField path="name" type="string" required>
+  The event name to listen for (e.g., `"$destroy"`, `"$locationChangeStart"`, or a custom name).
+</ParamField>
+
+<ParamField path="listener" type="(event: ScopeEvent, ...args: any[]) => any" required>
+  Called when the event is emitted or broadcast to this scope. The first argument is always the `ScopeEvent` object; additional arguments are those passed to `$emit`/`$broadcast`.
+</ParamField>
+
+<ResponseField name="returns" type="() => void">
+  A deregistration function that removes the listener.
+</ResponseField>
+
+```typescript
+const off = $scope.$on('dataLoaded', (event, data) => {
+  $scope.items = data;
+});
+
+// Remove the listener manually
+off();
+```
+
+---
+
+### `$scope.$emit()`
+
+Dispatch an event **upward** through the scope hierarchy, from the current scope to `$rootScope`.
+
+```typescript
+$scope.$emit(name: string, ...args: any[]): ScopeEvent | undefined
+```
+
+<ParamField path="name" type="string" required>
+  Event name.
+</ParamField>
+
+<ParamField path="args" type="any[]">
+  Additional arguments forwarded to every listener.
+</ParamField>
+
+<ResponseField name="returns" type="ScopeEvent | undefined">
+  The event object. Call `event.stopPropagation()` inside any listener to halt further upward propagation.
+</ResponseField>
+
+```typescript
+$scope.$emit('userLoggedIn', { userId: 42 });
+```
+
+---
+
+### `$scope.$broadcast()`
+
+Dispatch an event **downward** to the current scope and all descendant scopes.
+
+```typescript
+$scope.$broadcast(name: string, ...args: any[]): ScopeEvent | undefined
+```
+
+<ParamField path="name" type="string" required>
+  Event name.
+</ParamField>
+
+<ParamField path="args" type="any[]">
+  Additional arguments forwarded to every listener.
+</ParamField>
+
+<ResponseField name="returns" type="ScopeEvent | undefined">
+  The event object. Unlike `$emit`, `$broadcast` cannot be stopped mid-propagation.
+</ResponseField>
+
+```typescript
+$rootScope.$broadcast('configUpdated', newConfig);
+```
+
+---
+
+### `$scope.$new()`
+
+Create a prototypically-inherited child scope. The child shares the parent's reactive watcher map and inherits properties through the prototype chain.
+
+```typescript
+$scope.$new(childInstance?: ng.Scope): ng.Scope
+```
+
+<ParamField path="childInstance" type="ng.Scope">
+  An optional existing object to use as the child scope target. If its prototype is `Object.prototype` or the parent's target, `Object.setPrototypeOf` links it to the parent. Otherwise, the prototype chain is extended without replacing it.
+</ParamField>
+
+<ResponseField name="returns" type="ng.Scope">
+  A new child scope proxy. Added to `$scope.$handler._children`.
+</ResponseField>
+
+---
+
+### `$scope.$newIsolate()` (internal)
+
+Create an isolate child scope that does **not** inherit watchable properties from the parent. Used by directives that declare `scope: {}`.
+
+```typescript
+$scope.$newIsolate(instance?: ng.Scope): ng.Scope
+```
+
+---
+
+### `$scope.$destroy()`
+
+Destroy this scope, remove it from the parent's children list, deregister all watchers and listeners, and broadcast the `"$destroy"` event downward.
+
+```typescript
+$scope.$destroy(): void
+```
+
+Always call `$destroy()` on dynamically created scopes when they are no longer needed to prevent memory leaks from lingering watchers.
+
+```typescript
+const childScope = $scope.$new();
+// ... use childScope ...
+childScope.$destroy();
+```
+
+---
+
+### `$scope.$apply()`
+
+Evaluate an Angular expression within an exception-safe context. Errors are forwarded to `$exceptionHandler` rather than propagating.
+
+```typescript
+$scope.$apply(expr: ng.Expression): any
+```
+
+<ParamField path="expr" type="string" required>
+  Angular expression string to evaluate against this scope.
+</ParamField>
+
+<ResponseField name="returns" type="any">
+  The result of the expression, or `undefined` if an exception was caught.
+</ResponseField>
+
+```typescript
+// Safely evaluate an expression
+const result = $scope.$apply('total * taxRate');
+```
+
+---
+
+### `$scope.$eval()`
+
+Evaluate an Angular expression against the scope with optional local variable overrides.
+
+```typescript
+$scope.$eval(expr: ng.Expression, locals?: Record<string, any>): any
+```
+
+<ParamField path="expr" type="string" required>
+  Angular expression to evaluate.
+</ParamField>
+
+<ParamField path="locals" type="Record<string, any>">
+  Local variables that shadow scope properties during evaluation.
+</ParamField>
+
+```typescript
+const value = $scope.$eval('a + b', { a: 10, b: 5 }); // 15
+```
+
+---
+
+### `$scope.$merge()`
+
+Merge enumerable properties from a plain object into the scope target, triggering watchers for each changed key.
+
+```typescript
+$scope.$merge(newTarget: object): void
+```
+
+<ParamField path="newTarget" type="object" required>
+  Object whose own enumerable properties are set on the scope.
+</ParamField>
+
+---
+
+### `$scope.$searchByName()` (on `$rootScope`)
+
+Search the entire scope tree for a scope whose `$scopename` matches the given string.
+
+```typescript
+$rootScope.$searchByName(name: string): ng.Scope | undefined
+```
+
+<ParamField path="name" type="string" required>
+  The `$scopename` to search for.
+</ParamField>
+
+<ResponseField name="returns" type="ng.Scope | undefined">
+  The matching scope or `undefined` if not found.
+</ResponseField>
+
+```typescript
+const editorScope = $rootScope.$searchByName('richTextEditor');
+```
+
+---
+
+## Named scopes
+
+Assign a `$scopename` to any scope to make it discoverable globally:
+
+```typescript
+$scope.$scopename = 'myWidget';
+
+// From anywhere in the application:
+const scope = $rootScope.$searchByName('myWidget');
+// or
+const scope = angular.getScopeByName('myWidget');
+```
+
+---
+
+## `ScopeEvent` object
+
+Both `$emit` and `$broadcast` create and pass a `ScopeEvent` to each listener:
+
+<ResponseField name="name" type="string">
+  The event name.
+</ResponseField>
+
+<ResponseField name="targetScope" type="ng.Scope">
+  The scope on which `$emit` or `$broadcast` was originally called.
+</ResponseField>
+
+<ResponseField name="currentScope" type="ng.Scope | null">
+  The scope currently processing the event. Set to `null` after the event finishes propagating.
+</ResponseField>
+
+<ResponseField name="stopped" type="boolean">
+  Whether `stopPropagation()` has been called. Only meaningful for `$emit`.
+</ResponseField>
+
+<ResponseField name="defaultPrevented" type="boolean">
+  Whether `preventDefault()` has been called. Consumers can check this to skip default behavior.
+</ResponseField>
+
+<ResponseField name="stopPropagation()" type="() => void">
+  Stop upward propagation for `$emit`. Has no effect on `$broadcast`.
+</ResponseField>
+
+<ResponseField name="preventDefault()" type="() => void">
+  Mark the event as default-prevented.
+</ResponseField>

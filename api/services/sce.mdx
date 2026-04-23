@@ -1,0 +1,238 @@
+---
+title: "$sce Service — Strict Contextual Escaping API"
+description: "API reference for $sce: trust functions, getTrusted, SCE contexts, URL policy lists, parseAsHtml, and disabling SCE via $sceProvider."
+keywords: ["$sce", "strict contextual escaping", "XSS", "trusted HTML", "security", "AngularTS"]
+---
+
+Strict Contextual Escaping (SCE) is AngularTS's built-in XSS defense mechanism. It requires that values used in security-sensitive contexts — binding raw HTML, constructing `src` URLs, or loading templates — are explicitly marked as trusted before they are used.
+
+The `$sce` service wraps `$sceDelegate` with a richer API. Every trust and parse method has a context-specific shorthand. SCE is enabled by default; it can be disabled for testing via `$sceProvider.enabled(false)`.
+
+## SCE contexts
+
+AngularTS defines four security contexts:
+
+| Constant | String value | Used in |
+|---|---|---|
+| `$sce.HTML` | `"html"` | `ng-bind-html` |
+| `$sce.URL` | `"url"` | `<a href>`, `<img src>` (non-resource) |
+| `$sce.RESOURCE_URL` | `"resourceUrl"` | `ng-include`, `<script src>`, template URLs |
+| `$sce.MEDIA_URL` | `"mediaUrl"` | `<video src>`, `<audio src>` |
+
+---
+
+## Trusting values
+
+### `$sce.trustAs(type, value)`
+
+Wrap a string value in a trusted holder for the specified context. The wrapped value bypasses sanitization when used in a matching binding.
+
+```typescript
+$sce.trustAs(type: SceContext, value: string): TrustedValue
+```
+
+<ParamField path="type" type="SceContext" required>
+  One of `"html"`, `"url"`, `"resourceUrl"`, or `"mediaUrl"`. Use the constants on `$sce` (e.g., `$sce.HTML`) rather than raw strings.
+</ParamField>
+
+<ParamField path="value" type="string" required>
+  The string value to mark as trusted. Must be a string; non-strings are rejected.
+</ParamField>
+
+<ResponseField name="returns" type="TrustedValue">
+  An opaque object whose `.valueOf()` and `.toString()` return the original string. Pass this object to bindings that require trusted values.
+</ResponseField>
+
+---
+
+### Shorthand trust methods
+
+```typescript
+$sce.trustAsHtml(value: string): TrustedValue
+$sce.trustAsUrl(value: string): TrustedValue
+$sce.trustAsResourceUrl(value: string): TrustedValue
+$sce.trustAsMediaUrl(value: string): TrustedValue
+```
+
+<Tabs>
+  <Tab title="JavaScript">
+    ```javascript
+    // Mark a server-generated string as safe HTML
+    $scope.safeHtml = $sce.trustAsHtml('<strong>Hello</strong>');
+
+    // Mark a dynamic template URL as a trusted resource
+    $scope.templateUrl = $sce.trustAsResourceUrl('/partials/widget.html');
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    // In a controller
+    const trusted = $sce.trustAsHtml(serverHtml);
+    $scope.content = trusted; // can be used in ng-bind-html
+    ```
+  </Tab>
+</Tabs>
+
+<Warning>
+  Only call `trustAs*` on strings you have verified to be safe. Using it on untrusted user input creates XSS vulnerabilities.
+</Warning>
+
+---
+
+## Retrieving trusted values
+
+### `$sce.getTrusted(type, value)`
+
+Given a potentially trusted value, either unwrap it (if it is a proper trust holder for `type`) or attempt to sanitize it. Throws if the value cannot be made safe.
+
+```typescript
+$sce.getTrusted(type: SceContext, mayBeTrusted: any): string
+```
+
+<ParamField path="type" type="SceContext" required>
+  The context to check against.
+</ParamField>
+
+<ParamField path="mayBeTrusted" type="any" required>
+  A value previously returned by `trustAs`, or any other value to sanitize. `null`, `undefined`, and `""` are returned as-is.
+</ParamField>
+
+<ResponseField name="returns" type="string">
+  The unwrapped or sanitized string value.
+</ResponseField>
+
+Sanitization behavior by context:
+- **`URL` / `MEDIA_URL`**: runs the URI sanitizer to strip `javascript:` and other dangerous schemes.
+- **`HTML`**: delegates to `$sanitize` (requires the `ngSanitize` module) or throws if not available.
+- **`RESOURCE_URL`**: checks the URL against `$sceDelegateProvider.trustedResourceUrlList()` and `bannedResourceUrlList()`.
+
+---
+
+### Shorthand getTrusted methods
+
+```typescript
+$sce.getTrustedHtml(value: any): string
+$sce.getTrustedUrl(value: any): string
+$sce.getTrustedResourceUrl(value: any): string
+$sce.getTrustedMediaUrl(value: any): string
+```
+
+---
+
+## Parsing expressions
+
+### `$sce.parseAs(type, expression)`
+
+Like `$parse`, but wraps the result in a `getTrusted` call for the given context. Identical to `$parse` for literal constant expressions.
+
+```typescript
+$sce.parseAs(type: SceContext, expression: string): CompiledExpression
+```
+
+<ParamField path="type" type="SceContext" required>
+  The SCE context to validate the expression result against.
+</ParamField>
+
+<ParamField path="expression" type="string" required>
+  Angular expression string to parse.
+</ParamField>
+
+<ResponseField name="returns" type="CompiledExpression">
+  A compiled function `(context, locals) => any` that, when called, evaluates the expression and passes the result through `getTrusted(type, result)`.
+</ResponseField>
+
+---
+
+### Shorthand parseAs methods
+
+```typescript
+$sce.parseAsHtml(expression: string): CompiledExpression
+$sce.parseAsUrl(expression: string): CompiledExpression
+$sce.parseAsResourceUrl(expression: string): CompiledExpression
+$sce.parseAsMediaUrl(expression: string): CompiledExpression
+```
+
+---
+
+### `$sce.valueOf(value)`
+
+Unwrap a trusted value holder, returning the original string. Returns the value unchanged if it is not a trusted holder.
+
+```typescript
+$sce.valueOf(value?: any): any
+```
+
+---
+
+### `$sce.isEnabled()`
+
+Returns `true` if SCE is currently active.
+
+```typescript
+$sce.isEnabled(): boolean
+```
+
+---
+
+## `$sceDelegateProvider` — URL policy
+
+Configure which resource URLs are trusted during the config phase.
+
+### `$sceDelegateProvider.trustedResourceUrlList(list?)`
+
+Get or set the list of URL patterns allowed for `RESOURCE_URL` contexts. The default is `['self']` (same origin only).
+
+```typescript
+$sceDelegateProvider.trustedResourceUrlList(value?: (string | RegExp)[]): SceMatcher[]
+```
+
+<ParamField path="value" type="(string | RegExp)[]">
+  Array of matchers. Each entry is one of:
+  - `"self"` — matches same-origin URLs.
+  - A string pattern — `*` matches any character except `:`, `/`, `.`, `?`, `&`. `**` matches anything (like `.*`).
+  - A `RegExp` — anchored with `^…$` automatically.
+</ParamField>
+
+```typescript
+angular.module('myApp').config(['$sceDelegateProvider', (provider) => {
+  provider.trustedResourceUrlList([
+    'self',
+    'https://cdn.example.com/**',
+    /^https:\/\/api\.example\.com\/.*/,
+  ]);
+}]);
+```
+
+### `$sceDelegateProvider.bannedResourceUrlList(list?)`
+
+URLs matching any pattern in the banned list are always blocked, even if they appear in the trusted list. Use this to block open redirects on your own domain.
+
+```typescript
+$sceDelegateProvider.bannedResourceUrlList(value?: (string | RegExp)[]): SceMatcher[]
+```
+
+---
+
+## `$sceProvider` — enable/disable SCE
+
+### `$sceProvider.enabled(flag?)`
+
+Enable or disable SCE globally. When disabled, all `trustAs*` and `getTrusted*` methods become identity functions.
+
+```typescript
+$sceProvider.enabled(value?: boolean): boolean
+```
+
+<ParamField path="value" type="boolean">
+  Pass `false` to disable SCE. Omit to read the current setting.
+</ParamField>
+
+<Warning>
+  Disabling SCE removes all XSS protection provided by binding contexts. Only disable it in testing environments.
+</Warning>
+
+```typescript
+angular.module('tests').config(['$sceProvider', ($sceProvider) => {
+  $sceProvider.enabled(false);
+}]);
+```

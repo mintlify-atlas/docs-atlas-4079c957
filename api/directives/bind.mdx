@@ -1,0 +1,67 @@
+---
+title: "ng-bind, ng-bind-html, ng-bind-template"
+description: "Reference for ng-bind, ng-bind-html, and ng-bind-template: one-way text and HTML binding, SCE requirements, and when to prefer them over interpolation."
+---
+
+The bind directives provide one-way data binding from scope to the DOM. Unlike `{{ }}` interpolation, they set the element's text or HTML content directly and avoid the brief flash of uncompiled template syntax on page load.
+
+## ng-bind
+
+Sets the text content of an element to the value of an expression. Equivalent to `{{ expression }}` inside the element but renders immediately with no flicker.
+
+```html
+<span ng-bind="user.name"></span>
+
+<!-- Equivalent interpolation: -->
+<span>{{ user.name }}</span>
+```
+
+<ParamField path="ng-bind" type="expression" required>
+  Any AngularTS expression. The result is coerced to a string and set as the element's `textContent`. HTML is escaped — use `ng-bind-html` for trusted HTML.
+</ParamField>
+
+**When to prefer `ng-bind` over `{{ }}`:** On the top-level element or any element visible during page load, `ng-bind` prevents the raw template from flashing before AngularTS compiles the page. `ng-cloak` is the alternative approach.
+
+## ng-bind-html
+
+Sets the `innerHTML` of an element to a trusted HTML string. The value must be explicitly trusted through the `$sce` service to prevent XSS.
+
+```html
+<div ng-bind-html="trustedHtml"></div>
+```
+
+```javascript
+angular.module('app', []).controller('Ctrl', function($scope, $sce) {
+  $scope.trustedHtml = $sce.trustAsHtml('<strong>Hello</strong> <em>world</em>');
+});
+```
+
+<ParamField path="ng-bind-html" type="expression" required>
+  Expression that evaluates to a value marked as trusted HTML via `$sce.trustAsHtml()`. Untrusted strings will throw an SCE error.
+</ParamField>
+
+<Warning>
+Never pass user-supplied content directly to `$sce.trustAsHtml()`. Only trust HTML you control or have sanitized. AngularTS does not include a built-in HTML sanitizer — use a library like DOMPurify before trusting external content.
+</Warning>
+
+## ng-bind-template
+
+Binds a template string that may contain multiple `{{ }}` interpolation expressions. Useful on attributes or when you need mixed text and expressions in the element's text content.
+
+```html
+<span ng-bind-template="Hello {{ firstName }} {{ lastName }}!"></span>
+```
+
+<ParamField path="ng-bind-template" type="string" required>
+  A string literal containing one or more `{{ expression }}` interpolations. The entire string is interpolated and set as `textContent`.
+</ParamField>
+
+## Comparison
+
+| Feature | `{{ expr }}` | `ng-bind` | `ng-bind-html` | `ng-bind-template` |
+|---|---|---|---|---|
+| Output | Text | Text | HTML | Text |
+| Multiple expressions | Yes | No | No | Yes |
+| Flash of unstyled content | Possible | No | No | No |
+| SCE required | No | No | Yes | No |
+| Attribute use | No | No | No | Yes (in attr value) |

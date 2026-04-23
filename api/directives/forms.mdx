@@ -1,0 +1,173 @@
+---
+title: "Form directives and validation API reference"
+description: "API reference for AngularTS form directives: form, ng-form, validators, ng-messages, and form controller state properties like $valid, $dirty, and $error."
+---
+
+AngularTS enhances native HTML forms with a form controller that tracks validity and user interaction state. The `form` and `ng-form` directives attach this controller to the scope, and the built-in validators populate it automatically.
+
+## form / ng-form
+
+A plain `<form>` element with a `name` attribute creates a `FormController` on the current scope. `ng-form` does the same but can be used on non-form elements or for nested forms.
+
+```html
+<form name="registrationForm" ng-submit="register()">
+  <input name="email" ng-model="user.email" required type="email">
+  <button type="submit" ng-disabled="registrationForm.$invalid">Register</button>
+</form>
+```
+
+The `name` attribute (here `registrationForm`) is the scope property under which the controller is available.
+
+### FormController properties
+
+<ResponseField name="$valid" type="boolean">
+  `true` when all child controls are valid.
+</ResponseField>
+
+<ResponseField name="$invalid" type="boolean">
+  `true` when any child control is invalid.
+</ResponseField>
+
+<ResponseField name="$pristine" type="boolean">
+  `true` until any control has been changed.
+</ResponseField>
+
+<ResponseField name="$dirty" type="boolean">
+  `true` after any control has been changed.
+</ResponseField>
+
+<ResponseField name="$submitted" type="boolean">
+  `true` after the form has been submitted at least once.
+</ResponseField>
+
+<ResponseField name="$pending" type="object">
+  Map of pending async validators. Empty object when none are pending.
+</ResponseField>
+
+<ResponseField name="$error" type="object">
+  Map of validator names to arrays of controls that are failing that validator. E.g., `{ required: [ctrl1], email: [ctrl2] }`.
+</ResponseField>
+
+### FormController methods
+
+<ResponseField name="$setPristine()" type="function">
+  Resets the form and all controls to pristine state. Useful after a successful save.
+</ResponseField>
+
+<ResponseField name="$setUntouched()" type="function">
+  Resets the `$touched` state of all controls.
+</ResponseField>
+
+<ResponseField name="$setSubmitted()" type="function">
+  Marks the form as submitted programmatically.
+</ResponseField>
+
+## Built-in validators
+
+Apply validators as attributes on `<input>`, `<textarea>`, or `<select>` elements. When validation fails, the validator's name appears in `$error`.
+
+<ParamField path="required" type="none">
+  The field must have a non-empty value. Alias: `ng-required="expression"` for conditional requirement.
+</ParamField>
+
+<ParamField path="minlength" type="number">
+  Minimum number of characters. Alias: `ng-minlength="expression"`.
+</ParamField>
+
+<ParamField path="maxlength" type="number">
+  Maximum number of characters. Alias: `ng-maxlength="expression"`.
+</ParamField>
+
+<ParamField path="pattern" type="string">
+  JavaScript regex pattern the value must match. Alias: `ng-pattern="expression"`.
+</ParamField>
+
+<ParamField path="min" type="number">
+  Minimum value for `type="number"` or `type="date"` inputs.
+</ParamField>
+
+<ParamField path="max" type="number">
+  Maximum value for `type="number"` or `type="date"` inputs.
+</ParamField>
+
+<ParamField path="type" type="string">
+  HTML input type. AngularTS adds validators for `email`, `url`, `number`, `date`, `time`, `week`, `month`, `datetime-local`.
+</ParamField>
+
+```html
+<form name="myForm">
+  <input name="username"
+         ng-model="user.username"
+         required
+         minlength="3"
+         maxlength="20"
+         pattern="[a-zA-Z0-9_]+">
+
+  <input name="age"
+         ng-model="user.age"
+         type="number"
+         ng-min="18"
+         ng-max="120">
+</form>
+```
+
+## ng-messages / ng-message
+
+Display validation error messages tied to a field's `$error` object.
+
+```html
+<div ng-messages="myForm.email.$error" role="alert">
+  <div ng-message="required">Email is required.</div>
+  <div ng-message="email">Please enter a valid email address.</div>
+  <div ng-message-default>This field has an error.</div>
+</div>
+```
+
+<ParamField path="ng-messages" type="expression" required>
+  Expression pointing to an `$error` object (typically `formName.fieldName.$error`).
+</ParamField>
+
+<ParamField path="ng-messages-multiple" type="none">
+  By default, only the first matching message is shown. Add this attribute to show all matching messages simultaneously.
+</ParamField>
+
+<ParamField path="ng-message" type="string" required>
+  The validator key to match against the `$error` object. Shown when `$error[key]` is truthy.
+</ParamField>
+
+<ParamField path="ng-message-exp" type="expression">
+  Same as `ng-message` but evaluates an expression rather than a string literal.
+</ParamField>
+
+<ParamField path="ng-message-default" type="none">
+  Shown when no other `ng-message` matches. Useful as a generic fallback.
+</ParamField>
+
+## Complete form example
+
+```html
+<form name="signupForm" ng-submit="signupForm.$valid && submit()" novalidate>
+
+  <div>
+    <label>Email</label>
+    <input name="email" type="email" ng-model="user.email" required>
+    <div ng-messages="signupForm.email.$error" ng-show="signupForm.email.$dirty">
+      <div ng-message="required">Required.</div>
+      <div ng-message="email">Invalid email format.</div>
+    </div>
+  </div>
+
+  <div>
+    <label>Password</label>
+    <input name="password" type="password" ng-model="user.password"
+           required minlength="8">
+    <div ng-messages="signupForm.password.$error" ng-show="signupForm.password.$dirty">
+      <div ng-message="required">Required.</div>
+      <div ng-message="minlength">Must be at least 8 characters.</div>
+    </div>
+  </div>
+
+  <button type="submit" ng-disabled="signupForm.$invalid">Sign Up</button>
+
+</form>
+```

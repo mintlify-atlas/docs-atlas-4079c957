@@ -1,0 +1,177 @@
+---
+title: "$templateCache Service — Template Storage API"
+description: "Reference for $templateCache: get, put, remove, destroy, and info methods. Learn how ng-include and the router use the cache and how to pre-load templates."
+keywords: ["$templateCache", "template cache", "ng-include", "AngularTS", "templates"]
+---
+
+The `$templateCache` service is a `Map`-backed in-memory store for HTML template strings. Templates retrieved from the server by `ng-include`, the router's `templateUrl` states, and `$templateRequest` are automatically stored here after the first fetch. Subsequent references to the same URL return the cached string without making an additional HTTP request.
+
+The underlying implementation is a native `Map<string, string>`. The service type alias is `ng.TemplateCacheService`.
+
+## Methods
+
+### `$templateCache.get(key)`
+
+Retrieve a template by its key (typically a URL string).
+
+```typescript
+$templateCache.get(key: string): string | undefined
+```
+
+<ParamField path="key" type="string" required>
+  The cache key, typically the template URL (e.g., `'/partials/header.html'`).
+</ParamField>
+
+<ResponseField name="returns" type="string | undefined">
+  The cached template string, or `undefined` if no entry exists for that key.
+</ResponseField>
+
+```typescript
+const html = $templateCache.get('/partials/header.html');
+if (html) {
+  // template was already loaded
+}
+```
+
+---
+
+### `$templateCache.put(key, value)`
+
+Store a template string under the given key.
+
+```typescript
+$templateCache.put(key: string, value: string): Map<string, string>
+```
+
+<ParamField path="key" type="string" required>
+  Cache key. Use the same URL string that `ng-include` or `templateUrl` would request.
+</ParamField>
+
+<ParamField path="value" type="string" required>
+  The HTML template string to cache.
+</ParamField>
+
+<ResponseField name="returns" type="Map<string, string>">
+  The underlying `Map` instance (for chaining with native `Map` methods if needed).
+</ResponseField>
+
+```typescript
+// Pre-load a template to avoid an HTTP request later
+$templateCache.put('/partials/modal.html', '<div class="modal">...</div>');
+```
+
+---
+
+### `$templateCache.has(key)`
+
+Check whether a key exists in the cache.
+
+```typescript
+$templateCache.has(key: string): boolean
+```
+
+<ParamField path="key" type="string" required>
+  Cache key to check.
+</ParamField>
+
+<ResponseField name="returns" type="boolean">
+  `true` if the key is present.
+</ResponseField>
+
+---
+
+### `$templateCache.delete(key)`
+
+Remove a single template from the cache.
+
+```typescript
+$templateCache.delete(key: string): boolean
+```
+
+<ParamField path="key" type="string" required>
+  Cache key to remove.
+</ParamField>
+
+<ResponseField name="returns" type="boolean">
+  `true` if the entry existed and was removed.
+</ResponseField>
+
+```typescript
+// Force a fresh fetch next time this template is needed
+$templateCache.delete('/partials/dynamic.html');
+```
+
+---
+
+### `$templateCache.clear()`
+
+Remove all entries from the cache.
+
+```typescript
+$templateCache.clear(): void
+```
+
+```typescript
+// Useful in test teardown to ensure a clean state
+$templateCache.clear();
+```
+
+---
+
+### `$templateCache.size`
+
+The number of templates currently stored.
+
+```typescript
+$templateCache.size: number  // native Map property
+```
+
+---
+
+## How the cache is used automatically
+
+**`ng-include`** — when `ng-include` evaluates its expression, it calls `$templateRequest` with the resulting URL. `$templateRequest` checks `$templateCache.get()` first; if the template is present it is used immediately without an HTTP request. After a successful fetch, it stores the result via `$templateCache.put()`.
+
+**Router `templateUrl`** — states configured with `templateUrl` go through the same `$templateRequest` → `$templateCache` path. The first activation fetches and caches the template; subsequent activations of the same state serve from the cache.
+
+**`$compile`** — any directive that uses `templateUrl` follows the same pattern.
+
+---
+
+## Pre-loading templates at config time
+
+The most effective way to eliminate template-loading flicker is to populate the cache before the application starts. Use the `run` block (or a module config function that has access to `$templateCache`) to store templates inline:
+
+```typescript
+angular.module('myApp')
+  .run(['$templateCache', ($templateCache) => {
+    $templateCache.put('/partials/navbar.html', `
+      <nav class="navbar">
+        <a ng-sref="home">Home</a>
+        <a ng-sref="about">About</a>
+      </nav>
+    `);
+
+    $templateCache.put('/partials/footer.html', `
+      <footer>&copy; 2025 MyApp</footer>
+    `);
+  }]);
+```
+
+<Tip>
+  In production builds, use a build-time tool to convert all `.html` files in `partials/` into `$templateCache.put()` calls in a generated module. This embeds every template in the JavaScript bundle and removes all template HTTP requests entirely.
+</Tip>
+
+---
+
+## Using `$templateCacheProvider`
+
+The `TemplateCacheProvider` creates and exposes the `Map` instance. Its `$get()` method simply returns the shared cache. You do not typically need to interact with `$templateCacheProvider` directly — configure templates via the `run` block instead.
+
+```typescript
+angular.module('myApp')
+  .config(['$templateCacheProvider', (provider) => {
+    // The provider exposes the cache Map directly
+    provider.cache.set('/partials/login.html', loginTemplate);
+  }]);
+```

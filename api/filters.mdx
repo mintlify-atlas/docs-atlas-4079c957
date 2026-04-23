@@ -1,0 +1,187 @@
+---
+title: "Built-in filters: filter, orderBy, limitTo, json"
+description: "API reference for AngularTS built-in filters: filter, orderBy, limitTo, and json — syntax, parameters, and usage in templates and via the $filter service."
+---
+
+Filters transform displayed values in templates using the pipe `|` syntax. AngularTS ships four built-in filters for common data manipulation tasks. You can also use the `$filter` service to apply filters in JavaScript.
+
+## Using filters in templates
+
+```html
+{{ expression | filterName:arg1:arg2 }}
+
+<!-- Chain multiple filters -->
+{{ items | filter:query | orderBy:'name' | limitTo:10 }}
+```
+
+## Using `$filter` in JavaScript
+
+```javascript
+angular.module('app').controller('Ctrl', function($scope, $filter) {
+  var orderBy = $filter('orderBy');
+  var filter  = $filter('filter');
+
+  $scope.sorted = orderBy($scope.items, 'name');
+  $scope.found  = filter($scope.items, 'angular');
+});
+```
+
+---
+
+## filter
+
+Selects a subset of items from an array. Returns a new array containing only the items that match the criteria.
+
+```html
+<!-- Match any field against a string -->
+<li ng-repeat="item in items | filter:'angular'">{{ item.name }}</li>
+
+<!-- Match specific fields -->
+<li ng-repeat="item in items | filter:{ name: 'Jo', active: true }">{{ item.name }}</li>
+
+<!-- Match with a custom comparator -->
+<li ng-repeat="item in items | filter:myFilterFn">{{ item.name }}</li>
+```
+
+<ParamField path="expression" type="string | Object | function" required>
+  The filter criteria:
+  - **String**: items where any string field contains this value (case-insensitive by default)
+  - **Object**: items where each key matches the corresponding property (use `$` as a key to match any field)
+  - **Function**: called with each item; include items where it returns truthy
+</ParamField>
+
+<ParamField path="comparator" type="boolean | function">
+  Controls how values are compared:
+  - `true`: strict equality (`===`)
+  - `false` (default): case-insensitive substring match
+  - Function `(actual, expected) => boolean`: custom comparator
+</ParamField>
+
+```html
+<!-- Case-sensitive exact match -->
+{{ items | filter:'Angular':true }}
+
+<!-- Scope-defined filter function -->
+<li ng-repeat="p in people | filter:olderThan30">{{ p.name }}</li>
+```
+
+```javascript
+$scope.olderThan30 = function(person) {
+  return person.age > 30;
+};
+```
+
+---
+
+## orderBy
+
+Sorts an array by one or more expressions.
+
+```html
+<!-- Sort by single field ascending -->
+<li ng-repeat="item in items | orderBy:'name'">{{ item.name }}</li>
+
+<!-- Sort descending (prefix with -) -->
+<li ng-repeat="item in items | orderBy:'-price'">{{ item.name }}</li>
+
+<!-- Sort by multiple fields -->
+<li ng-repeat="item in items | orderBy:['-priority', 'name']">{{ item.name }}</li>
+
+<!-- Sort with a function -->
+<li ng-repeat="item in items | orderBy:myCompareFn">{{ item.name }}</li>
+```
+
+<ParamField path="expression" type="string | function | Array" required>
+  Sort key(s):
+  - **String**: property name; prefix with `-` for descending, `+` for ascending
+  - **Function**: called with each item; return a comparable value
+  - **Array**: multiple sort expressions applied in order
+</ParamField>
+
+<ParamField path="reverse" type="boolean">
+  When `true`, reverses the entire sort order. Default is `false`.
+
+  ```html
+  {{ items | orderBy:'name':true }}
+  ```
+</ParamField>
+
+<ParamField path="comparator" type="function">
+  Custom comparison function `(a, b) => number` for ordering. Follows the same contract as `Array.prototype.sort`.
+</ParamField>
+
+---
+
+## limitTo
+
+Returns a new array or string with at most `limit` elements, taken from the beginning or end.
+
+```html
+<!-- First 5 items -->
+<li ng-repeat="item in items | limitTo:5">{{ item }}</li>
+
+<!-- Last 3 items (negative limit) -->
+<li ng-repeat="item in items | limitTo:-3">{{ item }}</li>
+
+<!-- First 10 characters of a string -->
+{{ longText | limitTo:10 }}
+
+<!-- With begin offset: items[2] through items[7] -->
+<li ng-repeat="item in items | limitTo:5:2">{{ item }}</li>
+```
+
+<ParamField path="limit" type="number" required>
+  Maximum number of items to return. Positive: take from the beginning. Negative: take from the end.
+</ParamField>
+
+<ParamField path="begin" type="number">
+  Zero-based index at which to begin. Negative values count from the end. Default is `0`.
+</ParamField>
+
+---
+
+## json
+
+Serializes a JavaScript value to a JSON-formatted string. Useful for debugging or displaying raw data.
+
+```html
+<pre>{{ myObject | json }}</pre>
+
+<!-- With indentation -->
+<pre>{{ myObject | json:4 }}</pre>
+```
+
+<ParamField path="spacing" type="number">
+  Number of spaces for indentation. Default is `2`. Pass `0` for compact output.
+</ParamField>
+
+---
+
+## Custom filters
+
+Register a custom filter with `angular.module().filter()`:
+
+```javascript
+angular.module('app').filter('truncate', function() {
+  return function(text, length, suffix) {
+    length = length || 100;
+    suffix = suffix || '…';
+    if (!text || text.length <= length) return text;
+    return text.slice(0, length) + suffix;
+  };
+});
+```
+
+```html
+{{ article.body | truncate:200:'...' }}
+```
+
+The factory function receives injected services as arguments if needed:
+
+```javascript
+angular.module('app').filter('userLabel', function($rootScope) {
+  return function(userId) {
+    return $rootScope.usersMap[userId] || userId;
+  };
+});
+```

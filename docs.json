@@ -1,122 +1,128 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "AngularTS",
+  "theme": "palm",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#E84D0E",
+    "light": "#FF6B35",
+    "dark": "#B83400"
   },
-  "favicon": "/favicon.svg",
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/angular-wave/angular.ts"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/angular-wave/angular.ts"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
-              "quickstart",
-              "development"
+              "introduction",
+              "installation",
+              "quickstart"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Concepts",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "concepts/modules",
+              "concepts/dependency-injection",
+              "concepts/scopes",
+              "concepts/templates-interpolation",
+              "concepts/change-detection"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Directives",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "directives/overview",
+              "directives/data-binding",
+              "directives/structural",
+              "directives/forms",
+              "directives/http",
+              "directives/animations",
+              "directives/advanced"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Services",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "services/http",
+              "services/rest",
+              "services/routing",
+              "services/realtime",
+              "services/storage-cookie",
+              "services/pubsub"
+            ]
+          },
+          {
+            "group": "Routing",
+            "pages": [
+              "routing/overview",
+              "routing/states",
+              "routing/transitions",
+              "routing/url-matching"
+            ]
+          },
+          {
+            "group": "Animations",
+            "pages": [
+              "animations/overview",
+              "animations/css-animations",
+              "animations/js-animations"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Angular Class",
             "pages": [
-              "api-reference/introduction"
+              "api/angular-class"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Services",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/services/http",
+              "api/services/rest",
+              "api/services/scope",
+              "api/services/location",
+              "api/services/sce",
+              "api/services/template-cache"
+            ]
+          },
+          {
+            "group": "Directives",
+            "pages": [
+              "api/directives/bind",
+              "api/directives/model",
+              "api/directives/repeat",
+              "api/directives/if-show-hide",
+              "api/directives/forms",
+              "api/directives/router"
+            ]
+          },
+          {
+            "group": "Filters & Providers",
+            "pages": [
+              "api/filters",
+              "api/providers"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

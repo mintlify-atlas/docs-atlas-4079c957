@@ -1,0 +1,297 @@
+---
+title: "$rest Service — REST Resource Client API"
+description: "API reference for the $rest service and RestService class: list, read, create, update, delete, RFC 6570 URI templates, and entity class mapping."
+keywords: ["$rest", "RestService", "REST API", "entity class", "URI template", "AngularTS"]
+---
+
+The `$rest` service provides a typed, class-based abstraction over `$http` for interacting with REST resources. A `RestService<T, ID>` instance encapsulates a base URL, an optional entity constructor for mapping JSON to class instances, and extra request options forwarded to `$http` on every call.
+
+Use `$rest` (the factory function) to create `RestService` instances on demand, or register resource definitions during the config phase via `$restProvider.rest()` for dependency-injection-friendly access.
+
+## Creating a `RestService`
+
+The injected `$rest` value is a **factory function**. Call it with a base URL to get a `RestService` instance:
+
+```typescript
+$rest<T, ID>(
+  baseUrl: string,
+  entityClass?: EntityClass<T>,
+  options?: Record<string, any>
+): RestService<T, ID>
+```
+
+<ParamField path="baseUrl" type="string" required>
+  The base URL for the resource. Supports RFC 6570 URI templates (see below). Must be a non-empty string.
+</ParamField>
+
+<ParamField path="entityClass" type="EntityClass<T>">
+  An optional constructor class. When provided, every JSON object returned by the API is passed to `new entityClass(data)` before being returned to the caller. Use this to add computed properties, methods, or type-safe accessors to raw API responses.
+</ParamField>
+
+<ParamField path="options" type="Record<string, any>">
+  Extra options merged into every `$http` request config produced by this service (e.g., `{ headers: { 'X-Tenant': 'abc' }, withCredentials: true }`).
+</ParamField>
+
+<Tabs>
+  <Tab title="JavaScript">
+    ```javascript
+    // Plain object — no entity mapping
+    const posts = $rest('/api/posts');
+
+    // With entity class mapping
+    class Post {
+      constructor(data) {
+        Object.assign(this, data);
+        this.createdAt = new Date(data.created_at);
+      }
+    }
+    const posts = $rest('/api/posts', Post);
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    interface IPost { id: number; title: string; created_at: string; }
+
+    class Post implements IPost {
+      id!: number;
+      title!: string;
+      created_at!: string;
+      createdAt: Date;
+
+      constructor(data: IPost) {
+        Object.assign(this, data);
+        this.createdAt = new Date(data.created_at);
+      }
+    }
+
+    const posts = $rest<Post, number>('/api/posts', Post);
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## `RestDefinition` interface
+
+Register resource definitions at config time using `$restProvider.rest()`:
+
+```typescript
+interface RestDefinition<T = any> {
+  name: string;
+  url: string;
+  entityClass?: EntityClass<T>;
+  options?: Record<string, any>;
+}
+```
+
+<ParamField path="name" type="string" required>
+  Identifier for the resource definition (informational; not used as a DI token).
+</ParamField>
+
+<ParamField path="url" type="string" required>
+  Base URL or RFC 6570 URI template for the resource.
+</ParamField>
+
+<ParamField path="entityClass" type="EntityClass<T>">
+  Constructor class for mapping JSON responses to typed instances.
+</ParamField>
+
+<ParamField path="options" type="Record<string, any>">
+  Default `$http` options applied to every request made by this resource.
+</ParamField>
+
+---
+
+## `RestService` methods
+
+All methods return native `Promise` values and interact with the configured `$http` service internally.
+
+### `.list(params?)`
+
+Fetch all resources. Params are expanded into the URI template and sent as query parameters.
+
+```typescript
+list(params?: Record<string, any>): Promise<T[]>
+```
+
+<ParamField path="params" type="Record<string, any>" default="{}">
+  Key-value pairs used for URI template expansion and as query string parameters. If `params` contains variables present in the base URL template they are substituted; remaining keys become query parameters.
+</ParamField>
+
+<ResponseField name="returns" type="Promise<T[]>">
+  Resolves with an array of items, each mapped through `entityClass` if one was provided. Returns an empty array if the response body is not an array.
+</ResponseField>
+
+```typescript
+const allPosts = await posts.list();
+const taggedPosts = await posts.list({ tag: 'typescript' });
+```
+
+---
+
+### `.read(id, params?)`
+
+Fetch a single resource by ID.
+
+```typescript
+read(id: ID, params?: Record<string, any>): Promise<T | unknown | null>
+```
+
+<ParamField path="id" type="ID" required>
+  The resource identifier. Appended to the base URL as `/{id}`. Must not be `null` or `undefined`.
+</ParamField>
+
+<ParamField path="params" type="Record<string, any>" default="{}">
+  Additional query parameters to include on the request.
+</ParamField>
+
+<ResponseField name="returns" type="Promise<T | null>">
+  Resolves with the entity (mapped through `entityClass` if provided) or `null` if the response body is falsy.
+</ResponseField>
+
+```typescript
+const post = await posts.read(42);
+```
+
+---
+
+### `.create(item)`
+
+Create a new resource.
+
+```typescript
+create(item: T): Promise<T | unknown>
+```
+
+<ParamField path="item" type="T" required>
+  The resource body to POST. Must not be `null` or `undefined`.
+</ParamField>
+
+<ResponseField name="returns" type="Promise<T | unknown>">
+  Resolves with the server-returned representation, mapped through `entityClass` if provided.
+</ResponseField>
+
+```typescript
+const newPost = await posts.create({ title: 'Hello World' });
+```
+
+---
+
+### `.update(id, item)`
+
+Replace or partially update a resource.
+
+```typescript
+update(id: ID, item: Partial<T>): Promise<T | unknown | null>
+```
+
+<ParamField path="id" type="ID" required>
+  The resource identifier. Sent as `PUT /{id}`.
+</ParamField>
+
+<ParamField path="item" type="Partial<T>" required>
+  Fields to update. The full or partial body is sent as the PUT request body.
+</ParamField>
+
+<ResponseField name="returns" type="Promise<T | null>">
+  Resolves with the updated entity or `null` if the request fails.
+</ResponseField>
+
+```typescript
+const updated = await posts.update(42, { title: 'Updated Title' });
+```
+
+---
+
+### `.delete(id)`
+
+Delete a resource by ID.
+
+```typescript
+delete(id: ID): Promise<boolean>
+```
+
+<ParamField path="id" type="ID" required>
+  The resource identifier. Sent as `DELETE /{id}`. Must not be `null` or `undefined`.
+</ParamField>
+
+<ResponseField name="returns" type="Promise<boolean>">
+  `true` if the deletion succeeded, `false` if the request threw.
+</ResponseField>
+
+```typescript
+const ok = await posts.delete(42);
+```
+
+---
+
+### `.buildUrl(template, params)`
+
+Expands an RFC 6570 URI template using the provided parameters. Called internally by all CRUD methods.
+
+```typescript
+buildUrl(template: string, params: Record<string, any>): string
+```
+
+<ParamField path="template" type="string" required>
+  A URI template string such as `/api/{org}/repos/{repo}`.
+</ParamField>
+
+<ParamField path="params" type="Record<string, any>" required>
+  Variables to substitute into the template.
+</ParamField>
+
+<ResponseField name="returns" type="string">
+  The fully expanded URL.
+</ResponseField>
+
+---
+
+## URI templates (RFC 6570)
+
+The `url` field in `RestDefinition` and the `baseUrl` argument to the factory support RFC 6570 URI templates. Variables wrapped in `{curly braces}` are substituted from the `params` argument of each method call.
+
+```typescript
+// Base URL with path parameter
+const repos = $rest('/api/{org}/repos');
+
+// Variable substituted from params
+const list = await repos.list({ org: 'angular-wave' });
+// → GET /api/angular-wave/repos
+```
+
+---
+
+## `EntityClass` pattern
+
+Any constructor whose first argument accepts a raw data object qualifies as an `EntityClass`:
+
+```typescript
+interface EntityClass<T> {
+  new(data: any): T;
+}
+```
+
+The mapping happens inside `RestService.mapEntity()`, which calls `new entityClass(data)` for every item returned from the API. This lets you co-locate data transformation logic with your model definition.
+
+```typescript
+class User {
+  id: number;
+  fullName: string;
+  joinedAt: Date;
+
+  constructor(raw: any) {
+    this.id = raw.id;
+    this.fullName = `${raw.first_name} ${raw.last_name}`;
+    this.joinedAt = new Date(raw.joined_at);
+  }
+}
+
+const users = $rest<User, number>('/api/users', User);
+const user = await users.read(1);
+// user is a User instance with joinedAt as a Date
+```
+
+<Note>
+  If no `entityClass` is provided, `RestService` returns the raw parsed JSON directly. The return type falls back to `unknown`.
+</Note>

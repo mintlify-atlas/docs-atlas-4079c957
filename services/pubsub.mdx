@@ -1,0 +1,325 @@
+---
+title: "Decoupled messaging with $eventBus and scope events"
+description: "Use $eventBus to publish and subscribe to topics across components. Compare PubSub with scope events, and use angular.emit() for cross-boundary invocation."
+---
+
+AngularTS provides two messaging mechanisms: `$eventBus` is a global publish/subscribe bus for decoupled communication between Angular and non-Angular code, and scope events (`$scope.$on`, `$scope.$emit`, `$scope.$broadcast`) are scope-tree-scoped for intercomponent communication within the application.
+
+## `$eventBus`
+
+`$eventBus` is an injectable instance of the `PubSub` class. It uses `queueMicrotask` internally — listeners are invoked asynchronously on the next microtask, which means publishing never blocks the calling stack. All listeners for a given topic are snapshotted before dispatch, so adding or removing subscribers during a publish does not affect that delivery.
+
+### Subscribing to a topic
+
+```typescript
+const unsub = $eventBus.subscribe("order:created", (order: Order) => {
+  console.log("New order:", order.id);
+});
+
+// Unsubscribe when no longer needed — important for cleanup
+unsub();
+```
+
+`subscribe()` returns an unsubscribe function. Call it to remove that specific listener without affecting others on the same topic.
+
+<ParamField body="topic" type="string" required>
+  The topic name. Use namespaced strings like `"order:created"` or `"cart:item-added"` to avoid collisions.
+</ParamField>
+
+<ParamField body="fn" type="Function" required>
+  The callback function. Receives the arguments passed to `publish()`.
+</ParamField>
+
+<ParamField body="context" type="any">
+  Optional `this` context for the callback. If provided, the same context must be passed to `unsubscribe()` to identify the correct listener.
+</ParamField>
+
+<ResponseField name="returns" type="() => boolean">
+  An unsubscribe function that removes this specific listener and returns `true` if found.
+</ResponseField>
+
+### Subscribing once
+
+`subscribeOnce()` is identical to `subscribe()`, but the listener is automatically removed before it fires for the first time:
+
+```typescript
+$eventBus.subscribeOnce("auth:token-refreshed", (token: string) => {
+  retryFailedRequest(token);
+});
+```
+
+### Publishing events
+
+```typescript
+$eventBus.publish("order:created", { id: "ORD-001", total: 49.99 });
+```
+
+<ParamField body="topic" type="string" required>
+  The topic to publish to.
+</ParamField>
+
+<ParamField body="...args" type="any">
+  One or more arguments forwarded to each listener.
+</ParamField>
+
+<ResponseField name="returns" type="boolean">
+  `true` if at least one listener existed for the topic at publish time, `false` otherwise. Note: listeners are called asynchronously, so `true` confirms dispatch was scheduled — not that it has completed.
+</ResponseField>
+
+### Explicit unsubscribe
+
+Use the returned function from `subscribe()` for cleanup. To unsubscribe by function reference:
+
+```typescript
+$eventBus.unsubscribe("order:created", handler, context);
+```
+
+<ParamField body="topic" type="string" required>
+  The topic to unsubscribe from.
+</ParamField>
+
+<ParamField body="fn" type="Function" required>
+  The exact function reference passed to `subscribe()`.
+</ParamField>
+
+<ParamField body="context" type="any">
+  The exact context value passed to `subscribe()`. Must match for removal to succeed.
+</ParamField>
+
+<ResponseField name="returns" type="boolean">
+  `true` if the listener was found and removed.
+</ResponseField>
+
+### Counting subscribers
+
+```typescript
+$eventBus.getCount("order:created"); // number of active listeners for this topic
+```
+
+### Lifecycle
+
+```typescript
+$eventBus.isDisposed(); // false while active
+$eventBus.dispose();    // remove all topics and listeners permanently
+$eventBus.reset();      // clear all topics but keep the instance alive
+```
+
+---
+
+## Scope events: `$on`, `$emit`, `$broadcast`
+
+Scope events flow through the scope hierarchy. They are useful for communication between controllers and directives that share a parent scope.
+
+| Method | Direction | Stops at |
+|---|---|---|
+| `$scope.$broadcast(event, args)` | Downward — from the calling scope to all descendants | Root of the subtree |
+| `$scope.$emit(event, args)` | Upward — from the calling scope toward `$rootScope` | Any ancestor that calls `event.stopPropagation()` |
+| `$scope.$on(event, handler)` | Listen — registers a listener on this scope | N/A |
+
+```typescript
+// In a parent controller
+$scope.$broadcast("filter:changed", { status: "active" });
+
+// In a child controller
+$scope.$on("filter:changed", (event, filter) => {
+  this.applyFilter(filter);
+});
+
+// In a child — send upward
+$scope.$emit("child:ready");
+
+// In the parent
+$scope.$on("child:ready", () => {
+  console.log("A child is ready");
+});
+```
+
+<Note>
+`$scope.$on()` returns a deregistration function. Call it in a `$destroy` listener to avoid memory leaks, especially in directives and component controllers.
+
+```typescript
+const off = $scope.$on("filter:changed", handler);
+$scope.$on("$destroy", off);
+```
+</Note>
+
+---
+
+## `$eventBus` vs scope events
+
+Use this table to choose the right mechanism:
+
+| Concern | `$eventBus` | Scope events |
+|---|---|---|
+| Lifetime | Application-wide singleton | Scoped to the scope tree |
+| Directionality | None — any publisher, any subscriber | Hierarchical (up or down) |
+| Cross-component | Yes, including non-Angular code | Only within Angular scope tree |
+| Third-party integration | Yes — call `$eventBus.publish()` from anywhere | No |
+| WASM / Web Worker results | Yes — publish from a worker callback | No |
+| Cleanup | Call the returned unsubscribe fn | Call the deregistration fn from `$on` |
+| Async | Always async (microtask) | Synchronous |
+
+<Tip>
+Prefer scope events for tightly coupled parent/child component communication. Use `$eventBus` when the publisher and subscriber do not share a scope ancestry, or when the publisher is outside Angular entirely.
+</Tip>
+
+---
+
+## Cross-component communication patterns
+
+<Tabs>
+  <Tab title="Shopping cart">
+    ```typescript
+    // cart.service.ts — publisher
+    class CartService {
+      static $inject = ["$eventBus"];
+      private items: CartItem[] = [];
+
+      constructor(private $eventBus: ng.PubSub) {}
+
+      addItem(product: Product, qty: number) {
+        const item = { product, qty };
+        this.items.push(item);
+        // Notify any subscriber — badge counter, order summary, etc.
+        this.$eventBus.publish("cart:item-added", item, this.totalCount);
+      }
+
+      removeItem(productId: number) {
+        this.items = this.items.filter((i) => i.product.id !== productId);
+        this.$eventBus.publish("cart:item-removed", productId, this.totalCount);
+      }
+
+      get totalCount() {
+        return this.items.reduce((sum, i) => sum + i.qty, 0);
+      }
+    }
+
+    // header.controller.ts — subscriber
+    class HeaderController {
+      static $inject = ["$eventBus", "$scope"];
+      cartCount = 0;
+
+      constructor($eventBus: ng.PubSub, $scope: ng.Scope) {
+        const unsub = $eventBus.subscribe(
+          "cart:item-added",
+          (_item: CartItem, total: number) => {
+            this.cartCount = total;
+            $scope.$applyAsync();
+          },
+        );
+        $scope.$on("$destroy", unsub);
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Toast notifications">
+    ```typescript
+    // notifications.service.ts
+    class NotificationService {
+      static $inject = ["$eventBus"];
+
+      constructor(private $eventBus: ng.PubSub) {}
+
+      success(message: string) {
+        this.$eventBus.publish("toast", { type: "success", message });
+      }
+
+      error(message: string) {
+        this.$eventBus.publish("toast", { type: "error", message });
+      }
+    }
+
+    // toast.controller.ts — rendered in app root
+    class ToastController {
+      static $inject = ["$eventBus", "$scope"];
+      toasts: Toast[] = [];
+
+      constructor($eventBus: ng.PubSub, $scope: ng.Scope) {
+        const unsub = $eventBus.subscribe(
+          "toast",
+          (toast: Toast) => {
+            this.toasts.push({ ...toast, id: Date.now() });
+            setTimeout(() => {
+              this.toasts.shift();
+              $scope.$applyAsync();
+            }, 4000);
+            $scope.$applyAsync();
+          },
+        );
+        $scope.$on("$destroy", unsub);
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="WASM integration">
+    ```typescript
+    // Receive results from a WebAssembly module via $eventBus
+    class WasmBridgeController {
+      static $inject = ["$eventBus", "$scope"];
+      result: number | null = null;
+
+      constructor($eventBus: ng.PubSub, $scope: ng.Scope) {
+        const unsub = $eventBus.subscribe(
+          "wasm:compute-done",
+          (value: number) => {
+            this.result = value;
+            $scope.$applyAsync();
+          },
+        );
+        $scope.$on("$destroy", unsub);
+      }
+    }
+
+    // In your WASM glue code (outside Angular)
+    wasmModule.onResult = (value) => {
+      angular.$eventBus.publish("wasm:compute-done", value);
+    };
+    ```
+  </Tab>
+  <Tab title="One-time initialization">
+    ```typescript
+    // Fire once when a lazy-loaded module is ready
+    class AnalyticsBootstrap {
+      static $inject = ["$eventBus"];
+
+      constructor($eventBus: ng.PubSub) {
+        $eventBus.subscribeOnce("app:analytics-ready", (sdk) => {
+          sdk.identify(this.currentUser.id);
+          sdk.track("session_start");
+        });
+      }
+    }
+
+    // When the analytics script loads asynchronously
+    window.onAnalyticsReady = (sdk) => {
+      angular.$eventBus.publish("app:analytics-ready", sdk);
+    };
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## Error handling
+
+If a subscriber throws, `$eventBus` catches the error and passes it to `$exceptionHandler` — other subscribers on the same topic still receive the message. This prevents a single misbehaving subscriber from blocking the rest.
+
+```typescript
+$eventBus.subscribe("order:created", () => {
+  throw new Error("Something went wrong");
+  // $exceptionHandler is called; the next subscriber still runs
+});
+
+$eventBus.subscribe("order:created", (order) => {
+  console.log("I still receive this:", order.id); // runs normally
+});
+```
+
+<Columns cols={2}>
+  <Card title="Real-time services" icon="wifi" href="/services/realtime">
+    Forward WebSocket or SSE messages to `$eventBus` topics.
+  </Card>
+  <Card title="$http interceptors" icon="arrow-up-from-bracket" href="/services/http">
+    Publish events from interceptors to decouple error UI from HTTP logic.
+  </Card>
+</Columns>

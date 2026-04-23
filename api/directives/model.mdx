@@ -1,0 +1,145 @@
+---
+title: "ng-model and ng-model-options API reference"
+description: "Full API reference for ng-model two-way data binding and ng-model-options configuration: debounce, updateOn, allowInvalid, getterSetter, and timezone options."
+---
+
+`ng-model` creates a two-way binding between a form input and a scope property. It is the primary directive for capturing user input and is deeply integrated with AngularTS's form validation system.
+
+## ng-model
+
+Binds the value of `<input>`, `<textarea>`, `<select>`, and custom controls to a scope expression.
+
+```html
+<input type="text" ng-model="user.name">
+<textarea ng-model="user.bio"></textarea>
+<select ng-model="user.role" ng-options="r for r in roles"></select>
+<input type="checkbox" ng-model="user.active">
+```
+
+<ParamField path="ng-model" type="expression" required>
+  An assignable AngularTS expression. When the user changes the input, the expression is assigned the new value. When the scope value changes, the input is updated.
+</ParamField>
+
+### Model controller (`NgModelController`)
+
+When `ng-model` is applied, AngularTS creates an `NgModelController` accessible as `formName.fieldName` on the scope. It exposes:
+
+<ResponseField name="$viewValue" type="any">
+  The value as seen by the user in the input (always a string for text inputs).
+</ResponseField>
+
+<ResponseField name="$modelValue" type="any">
+  The value after parsers have run — what is stored on the scope.
+</ResponseField>
+
+<ResponseField name="$valid" type="boolean">
+  `true` when all validators pass.
+</ResponseField>
+
+<ResponseField name="$invalid" type="boolean">
+  `true` when any validator fails.
+</ResponseField>
+
+<ResponseField name="$pristine" type="boolean">
+  `true` until the user has interacted with this field.
+</ResponseField>
+
+<ResponseField name="$dirty" type="boolean">
+  `true` after the user has changed the value at least once.
+</ResponseField>
+
+<ResponseField name="$touched" type="boolean">
+  `true` after the field has received and lost focus.
+</ResponseField>
+
+<ResponseField name="$error" type="object">
+  Map of failing validator names to `true`. E.g., `{ required: true, minlength: true }`.
+</ResponseField>
+
+### Parsers and formatters
+
+`ng-model` processes values through two pipelines:
+
+- **Parsers** (`$parsers`): Convert `$viewValue` → `$modelValue`. Applied on user input. Return `undefined` to mark invalid.
+- **Formatters** (`$formatters`): Convert `$modelValue` → `$viewValue`. Applied when scope value changes.
+
+```javascript
+angular.module('app').directive('integer', function() {
+  return {
+    require: 'ngModel',
+    link: function(scope, el, attrs, ngModel) {
+      ngModel.$parsers.push(function(value) {
+        var n = parseInt(value, 10);
+        ngModel.$setValidity('integer', !isNaN(n));
+        return isNaN(n) ? undefined : n;
+      });
+    }
+  };
+});
+```
+
+## ng-model-options
+
+Configures how and when `ng-model` reads and writes its value.
+
+```html
+<input ng-model="query" ng-model-options="{ debounce: 300, updateOn: 'blur' }">
+```
+
+<ParamField path="updateOn" type="string">
+  Space-separated list of DOM events that trigger a model update. Default is `'default'` (uses the element's natural update event). Common values: `'blur'`, `'change'`, `'keyup'`, `'default'`.
+
+  ```html
+  <!-- Only update on blur -->
+  <input ng-model="name" ng-model-options="{ updateOn: 'blur' }">
+
+  <!-- Update on both blur and custom event -->
+  <input ng-model="name" ng-model-options="{ updateOn: 'blur myEvent' }">
+  ```
+</ParamField>
+
+<ParamField path="debounce" type="number | object">
+  Milliseconds to wait after the last change before updating the model. Can be a number (applies to all events) or an object mapping event names to delays.
+
+  ```html
+  <!-- 300ms debounce for all events -->
+  <input ng-model="search" ng-model-options="{ debounce: 300 }">
+
+  <!-- Different debounce per event -->
+  <input ng-model="search" ng-model-options="{ debounce: { default: 300, blur: 0 } }">
+  ```
+</ParamField>
+
+<ParamField path="allowInvalid" type="boolean">
+  When `true`, the model is updated even when validators fail. Default is `false` (model is set to `undefined` on invalid input).
+</ParamField>
+
+<ParamField path="getterSetter" type="boolean">
+  When `true`, the `ng-model` expression is treated as a getter/setter function rather than a plain property. The function is called with no arguments to get and with the new value to set.
+
+  ```javascript
+  $scope.getUser = function(newVal) {
+    if (arguments.length) { _user = newVal; }
+    return _user;
+  };
+  ```
+
+  ```html
+  <input ng-model="getUser" ng-model-options="{ getterSetter: true }">
+  ```
+</ParamField>
+
+<ParamField path="timezone" type="string">
+  Timezone to use for `<input type="date">` and related date inputs. E.g., `'UTC'`, `'+0530'`.
+</ParamField>
+
+### Inheriting options
+
+`ng-model-options` on a parent element is inherited by all `ng-model` children unless overridden:
+
+```html
+<form ng-model-options="{ updateOn: 'blur', debounce: { blur: 0 } }">
+  <input ng-model="firstName">  <!-- inherits options -->
+  <input ng-model="lastName" ng-model-options="{ debounce: 500 }">  <!-- overrides debounce -->
+</form>
+```

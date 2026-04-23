@@ -1,97 +1,68 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "AngularTS: Reactive, Type-Safe Web Framework"
+description: "AngularTS modernizes AngularJS with reactive change detection, TypeScript, native DOM APIs, and a built-in enterprise router — no build step required."
 ---
 
-## Setting up
+AngularTS is a modern evolution of the classic AngularJS framework — preserving its HTML-first philosophy, dependency injection, and two-way data binding while adding a reactive change-detection model, full TypeScript support, and native browser APIs. You can get started without any build tooling: just add a `<script>` tag and write HTML.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Get Started" icon="rocket" href="/introduction">
+    Learn what AngularTS is and why you might choose it over other frameworks.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Installation" icon="download" href="/installation">
+    Install via npm or drop in a CDN script tag — no build step required.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Quickstart" icon="bolt" href="/quickstart">
+    Build your first AngularTS app in minutes with a working example.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Core Concepts" icon="book" href="/concepts/modules">
+    Understand modules, dependency injection, scopes, and change detection.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What makes AngularTS different
 
-Everything you need to create world-class documentation.
+AngularTS takes the best parts of AngularJS — a decade of Google engineering, a massive test suite, and the intuitive declarative HTML model — and upgrades them for modern web development.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={2}>
+  <Card title="Reactive change detection" icon="arrows-rotate" href="/concepts/change-detection">
+    Proxy-based reactivity updates the DOM only when data actually changes — no digest cycles, no virtual DOM diffing.
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="50+ built-in directives" icon="code" href="/directives/overview">
+    From two-way binding to HTMX-style HTTP directives, AngularTS ships everything you need out of the box.
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="Enterprise router" icon="route" href="/routing/overview">
+    State-based routing ported from ui-router supports nested views, resolves, transitions, and URL matching.
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
+  <Card title="Real-time injectables" icon="plug" href="/services/realtime">
+    WebSocket, Server-Sent Events, Web Workers, and WebAssembly are first-class injectable services.
   </Card>
-</Columns>
+</CardGroup>
 
-## Need inspiration?
+## Quick example
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+Add AngularTS to any HTML page — no compilation, no bundler, no configuration files:
+
+```html index.html
+<script src="https://cdn.jsdelivr.net/npm/@angular-wave/angular.ts/dist/angular-ts.umd.min.js"></script>
+
+<div ng-app ng-init="count = 0">
+  <p>Count: {{ count }}</p>
+  <button ng-click="count = count + 1">Increment</button>
+</div>
+```
+
+For larger applications, install from npm and use the module system:
+
+```bash
+npm install @angular-wave/angular.ts
+```
+
+<CardGroup cols={2}>
+  <Card title="Directives reference" icon="tag" href="/directives/overview">
+    Browse all built-in directives and how to use them.
+  </Card>
+  <Card title="API Reference" icon="terminal" href="/api/angular-class">
+    Full API documentation for the Angular class and all services.
+  </Card>
+</CardGroup>

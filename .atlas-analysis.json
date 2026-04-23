@@ -1,0 +1,167 @@
+{
+  "projectType": "framework",
+  "projectName": "AngularTS",
+  "projectDescription": "A modern, reactive, and type-safe evolution of AngularJS that preserves its HTML-first, dependency-injection architecture while adding reactive change detection, native DOM APIs, built-in routing, and TypeScript throughout.",
+  "theme": "palm",
+  "primaryColor": "#E84D0E",
+  "lightColor": "#FF6B35",
+  "darkColor": "#B83400",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/modules",
+              "concepts/dependency-injection",
+              "concepts/scopes",
+              "concepts/templates-interpolation",
+              "concepts/change-detection"
+            ]
+          },
+          {
+            "group": "Directives",
+            "pages": [
+              "directives/overview",
+              "directives/data-binding",
+              "directives/structural",
+              "directives/forms",
+              "directives/http",
+              "directives/animations",
+              "directives/advanced"
+            ]
+          },
+          {
+            "group": "Services",
+            "pages": [
+              "services/http",
+              "services/rest",
+              "services/routing",
+              "services/realtime",
+              "services/storage-cookie",
+              "services/pubsub"
+            ]
+          },
+          {
+            "group": "Routing",
+            "pages": [
+              "routing/overview",
+              "routing/states",
+              "routing/transitions",
+              "routing/url-matching"
+            ]
+          },
+          {
+            "group": "Animations",
+            "pages": [
+              "animations/overview",
+              "animations/css-animations",
+              "animations/js-animations"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Angular Class",
+            "pages": [
+              "api/angular-class"
+            ]
+          },
+          {
+            "group": "Services",
+            "pages": [
+              "api/services/http",
+              "api/services/rest",
+              "api/services/scope",
+              "api/services/location",
+              "api/services/sce",
+              "api/services/template-cache"
+            ]
+          },
+          {
+            "group": "Directives",
+            "pages": [
+              "api/directives/bind",
+              "api/directives/model",
+              "api/directives/repeat",
+              "api/directives/if-show-hide",
+              "api/directives/forms",
+              "api/directives/router"
+            ]
+          },
+          {
+            "group": "Filters & Providers",
+            "pages": [
+              "api/filters",
+              "api/providers"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "HTML-first declarative templates with two-way data binding",
+    "Reactive change detection without digests or virtual DOM",
+    "Hierarchical dependency injection system",
+    "Built-in enterprise router (ported from ui-router) with state-based navigation",
+    "50+ built-in directives including HTMX-inspired HTTP directives (ng-get, ng-post, ng-put, ng-delete)",
+    "Native DOM API access without jQuery or JQLite",
+    "Real-time injectables: WebSocket, Server-Sent Events, Web Workers, WebAssembly",
+    "Built-in animation system with CSS and JS animation drivers",
+    "TypeScript-first with full type declarations",
+    "Buildless — works directly from CDN with a single script tag",
+    "PubSub event bus for decoupled component communication",
+    "REST resource service with RFC URI template support"
+  ],
+  "publicApiSurface": [
+    "angular.module(name, requires?, configFn?)",
+    "angular.bootstrap(element, modules?, config?)",
+    "angular.injector(modules, strictDi?)",
+    "angular.init(element)",
+    "angular.emit(input)",
+    "angular.call(input)",
+    "angular.getScopeByName(name)",
+    "$rootScope.$watch / $on / $broadcast / $emit",
+    "$http (HttpService)",
+    "$rest (RestService)",
+    "$location (LocationService)",
+    "$state (StateService — router)",
+    "$transitions (TransitionService)",
+    "$url (UrlService)",
+    "$animate (AnimateService)",
+    "$compile (CompileService)",
+    "$interpolate (InterpolateService)",
+    "$parse (ParseService)",
+    "$sce (SceService)",
+    "$cookie (CookieService)",
+    "$log (LogService)",
+    "$sse (SseService)",
+    "$websocket (WebSocketService)",
+    "$eventBus (PubSubService)",
+    "ng-bind / ng-bind-html",
+    "ng-model / ng-model-options",
+    "ng-repeat",
+    "ng-if / ng-show / ng-hide",
+    "ng-class / ng-style",
+    "ng-get / ng-post / ng-put / ng-delete (HTMX-style HTTP)",
+    "ng-sref / ng-view (router)",
+    "ng-worker / ng-wasm",
+    "ng-viewport",
+    "ng-channel",
+    "filter / orderBy / limitTo / json (filters)"
+  ]
+}
